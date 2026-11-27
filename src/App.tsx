@@ -33,43 +33,13 @@ import { Admin } from './pages/Admin';
 import { Profile } from './pages/Profile';
 import { LinkBio } from './pages/LinkBio';
 import { NotFound } from './pages/NotFound';
-import { CaseStudyPage } from './pages/case-study/CaseStudyPage';
 
 import { Database, AlertTriangle } from 'lucide-react';
 import { isSupabaseConfigured } from './lib/supabase';
 
-const isCaseStudyRoute = (pathname: string): boolean => {
-  if (!pathname) return false;
-  try {
-    const decoded = decodeURIComponent(pathname).trim().toLowerCase().replace(/\/+$/, '') || '/';
-    return (
-      decoded === '/casestudy' ||
-      decoded === '/case-study' ||
-      decoded === '/case study' ||
-      decoded === '/case_study' ||
-      decoded === '/casestudies' ||
-      decoded === '/case-studies'
-    );
-  } catch {
-    const raw = pathname.trim().toLowerCase().replace(/\/+$/, '') || '/';
-    return (
-      raw === '/casestudy' ||
-      raw === '/case-study' ||
-      raw === '/case%20study' ||
-      raw === '/case study' ||
-      raw === '/case_study'
-    );
-  }
-};
-
 function AppShell() {
   const location = useLocation();
-  const isCaseStudy = isCaseStudyRoute(location.pathname);
   const isAdminPage = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
-
-  if (isCaseStudy) {
-    return <CaseStudyPage />;
-  }
 
   const isLinkBioPage =
     location.pathname === '/qr' ||
@@ -108,10 +78,6 @@ function AppShell() {
       <main className="flex-1 w-full max-w-[1320px] mx-auto pt-16 sm:pt-18 lg:pt-20 pb-16 lg:pb-12 px-4 sm:px-6 lg:px-8">
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/casestudy" element={<CaseStudyPage />} />
-          <Route path="/case-study" element={<CaseStudyPage />} />
-          <Route path="/case study" element={<CaseStudyPage />} />
-          <Route path="/case%20study" element={<CaseStudyPage />} />
           <Route path="/store" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/category/:slug" element={<CategoryPage />} />
@@ -160,10 +126,7 @@ function AppShell() {
 }
 
 function AppContent() {
-  const isCaseStudyPath =
-    typeof window !== 'undefined' && isCaseStudyRoute(window.location.pathname);
-
-  if (!isSupabaseConfigured && !isCaseStudyPath) {
+  if (!isSupabaseConfigured) {
     return (
       <div className="min-h-screen bg-[#FBF7F0] flex items-center justify-center p-4">
         <div className="max-w-md w-full bg-white border border-[#EADFD0] rounded-3xl p-8 shadow-sm text-center space-y-4">
