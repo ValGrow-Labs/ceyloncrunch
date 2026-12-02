@@ -19,7 +19,7 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
     preview: {
-      allowedHosts: ['ceyloncrunch.lk', '.ceyloncrunch.lk', '.sslip.io'],
+      allowedHosts: true as const,
     },
   };
 });
