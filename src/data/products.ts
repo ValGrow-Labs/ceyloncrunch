@@ -72,7 +72,8 @@ export type ProductCategory =
   | 'seeds'
   | 'exotic-nuts'
   | 'spices'
-  | 'gifts-hampers';
+  | 'gifts-hampers'
+  | 'gourmia-products';
 
 export interface Product {
   id: string;
@@ -106,6 +107,7 @@ export const CATEGORIES = [
   { slug: 'dates', name: 'Dates', shortName: 'Dates' },
   { slug: 'seeds', name: 'Seeds & Grains', shortName: 'Seeds' },
   { slug: 'spices', name: 'Whole Spices', shortName: 'Spices' },
+  { slug: 'gourmia-products', name: 'Gourmia Products', shortName: 'Gourmia' },
 ] as const;
 
 export const CATALOG_DIRECTORY = [

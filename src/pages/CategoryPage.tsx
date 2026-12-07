@@ -125,6 +125,15 @@ export const CategoryPage: React.FC = () => {
             { id: 'corporate', label: 'Corporate Gifts' },
           ],
         };
+      case 'gourmia-products':
+        return {
+          title: 'Gourmia Products',
+          tagline: 'Curated Gourmet Pantry Essentials.',
+          kicker: 'Gourmia Collection',
+          description:
+            'Explore our specialty Gourmia range crafted for discerning everyday kitchens and gourmet gifting.',
+          subFilters: [{ id: 'all', label: 'All Gourmia Products' }],
+        };
       default:
         return {
           title: categoryInfo.name,

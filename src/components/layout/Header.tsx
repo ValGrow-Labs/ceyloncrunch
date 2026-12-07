@@ -150,7 +150,7 @@ export const Header: React.FC = () => {
                   >
                     <div className="rounded-2xl border border-[#EADFD0] bg-white p-5 sm:p-6 shadow-2xl">
                       {/* Category Headlines Only - Balanced Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 lg:gap-4 items-end">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 lg:gap-4 items-end">
                         {[
                           { title: 'ALL PRODUCTS', slug: 'all', href: '/shop' },
                           { title: 'NUTS', slug: 'nuts', href: '/category/nuts' },
@@ -158,6 +158,7 @@ export const Header: React.FC = () => {
                           { title: 'DATES', slug: 'dates', href: '/category/dates' },
                           { title: 'SEEDS', slug: 'seeds', href: '/category/seeds' },
                           { title: 'WHOLE SPICES', slug: 'spices', href: '/category/spices' },
+                          { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products', href: '/category/gourmia-products' },
                         ].map((cat) => (
                           <Link
                             key={cat.slug}
@@ -459,6 +460,16 @@ export const Header: React.FC = () => {
                       className="flex items-center justify-between py-1 hover:text-[#8B5E3C] transition-colors"
                     >
                       <span>Island Spices</span>
+                      <ArrowRight className="w-3.5 h-3.5 text-[#8B5E3C]" />
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/category/gourmia-products"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="flex items-center justify-between py-1 hover:text-[#8B5E3C] transition-colors"
+                    >
+                      <span>Gourmia Products</span>
                       <ArrowRight className="w-3.5 h-3.5 text-[#8B5E3C]" />
                     </Link>
                   </li>

@@ -49,6 +49,11 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/category/gourmia-products" className="hover:text-[#C9A84C] transition-colors">
+                  Gourmia Products
+                </Link>
+              </li>
+              <li>
                 <Link to="/gifting" className="hover:text-[#C9A84C] transition-colors">
                   Gifts &amp; Hampers
                 </Link>

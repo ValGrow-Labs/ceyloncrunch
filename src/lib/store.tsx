@@ -1322,6 +1322,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     productId: string,
     variantList: Array<{ id?: string; weight: string; price: number; originalPrice?: number; stock?: number }>
   ): Promise<{ success: boolean; error?: string }> => {
+    const prod = products.find((p) => p.id === productId);
+    const prodSlug = prod?.slug || (productId.startsWith('prod-') ? productId.replace(/^prod-/, '') : productId);
     const validVariants = variantList.filter((v) => v.weight && v.weight.trim());
     const sorted = sortVariantsByWeight(
       validVariants.map((v) => ({
@@ -1334,15 +1336,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
 
     // Optimistically update products state with sorted variants
-    setProducts((prev) =>
-      prev.map((p) => {
+    setProducts((prev) => {
+      const next = prev.map((p) => {
         if (p.id !== productId) return p;
         return {
           ...p,
           variants: sorted,
         };
-      })
-    );
+      });
+      try {
+        localStorage.setItem('ceylon_crunch_db_products', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
 
     // Sync active cart items
     setCart((prev) =>
@@ -1360,7 +1366,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
 
     if (isSupabaseConfigured) {
-      const res = await adminSyncProductVariants(productId, sorted);
+      const res = await adminSyncProductVariants(productId, sorted, prodSlug);
       if (!res.success) {
         showToast(`Variant sync failed: ${res.error}`);
         await refreshProducts();

@@ -58,6 +58,13 @@ const DEFAULT_CATEGORIES: CategoryItem[] = [
     description: 'True Ceylon Alba cinnamon quills, green cardamom pods, and whole black peppercorns',
     image: '/products/spices/cinnamon-spices.jpg',
   },
+  {
+    id: 'cat-6',
+    name: 'Gourmia Products',
+    slug: 'gourmia-products',
+    description: 'Specialty gourmet pantry provisions and curated Gourmia range items',
+    image: '/products/nuts/cashews.jpg',
+  },
 ];
 
 interface CategoriesTabProps {
@@ -77,7 +84,7 @@ export const CategoriesTab: React.FC<CategoriesTabProps> = ({
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const validSlugs = new Set(['nuts', 'dried-fruits', 'dates', 'seeds', 'spices', 'gifts-hampers']);
+          const validSlugs = new Set(['nuts', 'dried-fruits', 'dates', 'seeds', 'spices', 'gifts-hampers', 'gourmia-products']);
           const filtered = parsed.filter(
             (c: CategoryItem) => validSlugs.has(c.slug) && c.slug !== 'berries' && c.slug !== 'mixes'
           );

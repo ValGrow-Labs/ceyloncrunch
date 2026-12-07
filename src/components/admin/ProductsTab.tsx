@@ -73,6 +73,8 @@ interface VariantRow {
   id?: string;
   weight: string;
   price: string;
+  originalPrice?: number;
+  stock?: number;
 }
 
 export const ADMIN_PRODUCT_CATEGORIES = [
@@ -87,6 +89,7 @@ export const ADMIN_PRODUCT_CATEGORIES = [
   { slug: 'honey', name: 'Honey' },
   { slug: 'tea-coffee', name: 'Tea & Coffee' },
   { slug: 'chocolates', name: 'Chocolates' },
+  { slug: 'gourmia-products', name: 'Gourmia Products' },
 ];
 
 export const ProductsTab: React.FC<ProductsTabProps> = ({
@@ -241,6 +244,8 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
           id: v.id,
           weight: v.weight,
           price: String(v.price || ''),
+          originalPrice: v.originalPrice,
+          stock: v.stock,
         }))
       );
     } else {
@@ -359,13 +364,15 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
           id: v.id,
           weight: v.weight.trim(),
           price: Number(v.price) || numPrice,
-          stock: 50,
+          originalPrice: v.originalPrice,
+          stock: v.stock !== undefined ? v.stock : 50,
         }))
       );
 
       // Save and synchronize variants across Admin and customer pages
+      let variantRes: { success: boolean; error?: string } = { success: true };
       if (onSaveProductVariants) {
-        await onSaveProductVariants(editingProduct.id, sortedVariants);
+        variantRes = await onSaveProductVariants(editingProduct.id, sortedVariants);
       } else {
         for (const v of sortedVariants) {
           if (v.id) {
@@ -375,11 +382,11 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       }
 
       setIsSubmitting(false);
-      if (res.success) {
+      if (res.success && variantRes.success) {
         showToast(`Saved ${name} successfully!`);
         setIsFormOpen(false);
       } else {
-        showToast(`Failed to update: ${res.error}`);
+        showToast(`Failed to update: ${res.error || variantRes.error}`);
       }
     } else {
       const validVariants = variants.filter((v) => v.weight && v.weight.trim());

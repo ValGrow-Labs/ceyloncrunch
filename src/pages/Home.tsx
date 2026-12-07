@@ -210,19 +210,22 @@ export const Home: React.FC = () => {
         transition={{ duration: 0.4 }}
         className="bg-white border border-[#EADFD0] rounded-2xl p-4 sm:p-5 shadow-2xs"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4 text-left">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4 text-left">
           {[
             { title: 'NUTS', slug: 'nuts' },
             { title: 'DRIED FRUITS', slug: 'dried-fruits' },
             { title: 'DATES', slug: 'dates' },
             { title: 'SEEDS', slug: 'seeds' },
             { title: 'SPICES', slug: 'spices' },
+            { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products' },
             { title: 'GIFTS & HAMPERS', slug: 'gifting', isCustom: true },
           ].map((cat) => (
             <Link
               key={cat.slug}
               to={cat.isCustom ? `/${cat.slug}` : `/category/${cat.slug}`}
-              className="group block border-b-2 border-[#EADFD0] hover:border-[#B5741E] pb-2 transition-all"
+              className={`group block border-b-2 border-[#EADFD0] hover:border-[#B5741E] pb-2 transition-all ${
+                cat.slug === 'gourmia-products' ? 'col-span-2 sm:col-span-1' : ''
+              }`}
             >
               <span className="font-sans text-xs sm:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors block text-center sm:text-left leading-tight">
                 {cat.title}
@@ -409,6 +412,12 @@ export const Home: React.FC = () => {
               description: 'Thoughtful options for every occasion.',
               isCustomRoute: true,
             },
+            {
+              name: 'Gourmia Products',
+              slug: 'gourmia-products',
+              image: '/products/nuts/cashews.jpg',
+              description: 'Specialty gourmet pantry provisions from our Gourmia range.',
+            },
           ].map((cat, idx) => (
             <motion.div
               key={cat.name}
@@ -417,6 +426,7 @@ export const Home: React.FC = () => {
               viewport={{ once: true, margin: '-30px' }}
               whileHover={{ y: -6 }}
               transition={{ duration: 0.4, delay: (idx % 2) * 0.08 }}
+              className={idx === 6 ? 'col-span-2' : ''}
             >
               <Link
                 to={cat.isCustomRoute ? `/${cat.slug}` : `/category/${cat.slug}`}

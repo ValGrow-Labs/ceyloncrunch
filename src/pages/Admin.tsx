@@ -264,6 +264,7 @@ export const Admin: React.FC = () => {
               onCreateProduct={createProduct}
               onUpdateProductDetails={updateProductDetails}
               onUpdateVariant={handleUpdateVariant}
+              onSaveProductVariants={saveProductVariants}
               onDeleteProduct={deleteProduct}
               onUploadImage={handleUploadProductImage}
               onToggleProductVisibility={toggleProductVisibility}

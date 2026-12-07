@@ -612,6 +612,7 @@ export async function adminSyncProductVariants(
     weight: string;
     price: number;
     original_price?: number | null;
+    originalPrice?: number | null;
     stock?: number;
   }>,
   slug?: string
@@ -643,37 +644,47 @@ export async function adminSyncProductVariants(
     // Delete variants that were removed
     const toDelete = (existingRows || []).filter((r) => !incomingIds.has(r.id)).map((r) => r.id);
     if (toDelete.length > 0) {
-      await supabase.from('product_variants').delete().in('id', toDelete);
+      const { error: deleteErr } = await supabase.from('product_variants').delete().in('id', toDelete);
+      if (deleteErr) {
+        return { success: false, error: deleteErr.message };
+      }
     }
 
     // Update existing and insert new
     for (const v of variants) {
       const trimmedWeight = v.weight.trim();
       if (!trimmedWeight) continue;
+      const origPrice = v.original_price ?? v.originalPrice ?? null;
 
       if (v.id && !v.id.startsWith('temp-') && existingIds.has(v.id)) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from('product_variants')
           .update({
             weight: trimmedWeight,
             price: Math.round(v.price),
-            original_price: v.original_price ? Math.round(v.original_price) : null,
+            original_price: origPrice ? Math.round(origPrice) : null,
             stock: v.stock !== undefined ? Math.max(0, Math.round(v.stock)) : 50,
             updated_at: new Date().toISOString(),
           })
           .eq('id', v.id);
+        if (updateErr) {
+          return { success: false, error: updateErr.message };
+        }
       } else {
-        await supabase
+        const { error: insertErr } = await supabase
           .from('product_variants')
           .insert([
             {
               product_id: targetUuid,
               weight: trimmedWeight,
               price: Math.round(v.price),
-              original_price: v.original_price ? Math.round(v.original_price) : null,
+              original_price: origPrice ? Math.round(origPrice) : null,
               stock: v.stock !== undefined ? Math.max(0, Math.round(v.stock)) : 50,
             },
           ]);
+        if (insertErr) {
+          return { success: false, error: insertErr.message };
+        }
       }
     }
 
@@ -1069,6 +1080,40 @@ export async function uploadPaymentSlip(
   }
 }
 
+const CATEGORY_DISPLAY_NAMES: Record<string, string> = {
+  nuts: 'Nuts',
+  'dried-fruits': 'Dried Fruits',
+  dates: 'Dates',
+  seeds: 'Seeds',
+  spices: 'Spices',
+  'exotic-nuts': 'Exotic Nuts',
+  'gifts-hampers': 'Gifts & Hampers',
+  'healthy-snacks': 'Healthy Snacks',
+  honey: 'Honey',
+  'tea-coffee': 'Tea & Coffee',
+  chocolates: 'Chocolates',
+  'gourmia-products': 'Gourmia Products',
+};
+
+async function ensureCategoryExists(categoryId: string): Promise<void> {
+  if (!supabase || !categoryId) return;
+  const trimmed = categoryId.trim();
+  if (!trimmed) return;
+  try {
+    const name =
+      CATEGORY_DISPLAY_NAMES[trimmed] ||
+      trimmed
+        .split('-')
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+        .join(' ');
+    await supabase
+      .from('categories')
+      .upsert({ id: trimmed, name, is_active: true }, { onConflict: 'id', ignoreDuplicates: true });
+  } catch {
+    // Non-blocking for older schemas without a categories table
+  }
+}
+
 /**
  * Admin: Create a new product with default variant in Supabase
  */
@@ -1099,6 +1144,7 @@ export async function adminCreateProduct(payload: {
 }): Promise<{ success: boolean; product?: DbProduct; error?: string }> {
   if (!supabase) return { success: false, error: 'Database is not connected.' };
   try {
+    await ensureCategoryExists(payload.category);
     const slug = payload.name
       .toLowerCase()
       .trim()
@@ -1230,7 +1276,10 @@ export async function adminUpdateProductDetails(
     };
     if (updates.name !== undefined) payload.name = updates.name.trim();
     if (updates.subtitle !== undefined) payload.subtitle = updates.subtitle.trim() || null;
-    if (updates.category !== undefined) payload.category = updates.category;
+    if (updates.category !== undefined) {
+      await ensureCategoryExists(updates.category);
+      payload.category = updates.category;
+    }
     if (updates.badge !== undefined) payload.badge = updates.badge.trim() || null;
     if (updates.origin !== undefined) payload.origin = updates.origin.trim();
     if (updates.roast_style !== undefined) payload.roast_style = updates.roast_style.trim() || null;
