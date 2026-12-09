@@ -1,13 +1,16 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { CATEGORIES, getLowestPrice } from '../data/products';
+import { CATEGORIES, getLowestPrice, Product } from '../data/products';
+import { smartSearchProducts } from '../lib/smartSearch';
+import { SearchSuggestionsDropdown } from '../components/search/SearchSuggestionsDropdown';
 import { ProductCard } from '../components/product/ProductCard';
-import { Search, X, SlidersHorizontal, ArrowUpDown, Check, RefreshCw } from 'lucide-react';
+import { Search, X, SlidersHorizontal, ArrowUpDown, Check, RefreshCw, Sparkles } from 'lucide-react';
 
 export const Shop: React.FC = () => {
   const { products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   // URL state
   const currentCategory = searchParams.get('category') || 'all';
@@ -16,17 +19,40 @@ export const Shop: React.FC = () => {
   const currentPriceRange = searchParams.get('price') || 'all';
   const currentInStockOnly = searchParams.get('inStock') === 'true';
 
-  // Local search input with debounce
+  // Local search input with autocomplete & instant smart filtering
   const [searchInput, setSearchInput] = useState(currentQuery);
+  const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   // Sync search input when URL changes
   useEffect(() => {
     setSearchInput(currentQuery);
   }, [currentQuery]);
 
-  // Debounced search update
+  // Close autocomplete dropdown on outside click or Escape
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!searchContainerRef.current?.contains(event.target as Node)) {
+        setIsAutocompleteOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAutocompleteOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
+
+  // Debounced URL sync
   useEffect(() => {
     const timer = setTimeout(() => {
       if (searchInput !== currentQuery) {
@@ -40,31 +66,33 @@ export const Shop: React.FC = () => {
           return next;
         });
       }
-    }, 300);
+    }, 200);
 
     return () => clearTimeout(timer);
   }, [searchInput, currentQuery, setSearchParams]);
 
+  const activeQuery = searchInput;
+
+  const smartSearchResult = useMemo(
+    () => smartSearchProducts(products, activeQuery),
+    [products, activeQuery]
+  );
+
   // Filter & Sort Logic
   const filteredProducts = useMemo(() => {
-    return products
-      .filter((p) => p.isActive !== false)
+    const baseProducts = activeQuery.trim()
+      ? smartSearchResult.products
+      : products.filter((p) => p.isActive !== false);
+
+    const searchRank = new Map(
+      smartSearchResult.products.map((p, idx) => [p.id, idx])
+    );
+
+    return baseProducts
       .filter((p) => {
         // Category filter
         if (currentCategory !== 'all' && p.category !== currentCategory) {
           return false;
-        }
-
-        // Search text
-        if (currentQuery.trim()) {
-          const query = currentQuery.toLowerCase();
-          const matchName = p.name.toLowerCase().includes(query);
-          const matchSub = p.subtitle.toLowerCase().includes(query);
-          const matchDesc = p.description.toLowerCase().includes(query);
-          const matchOrigin = p.origin.toLowerCase().includes(query);
-          if (!matchName && !matchSub && !matchDesc && !matchOrigin) {
-            return false;
-          }
         }
 
         // Price range filter
@@ -85,10 +113,22 @@ export const Shop: React.FC = () => {
         if (currentSort === 'price-asc') return priceA - priceB;
         if (currentSort === 'price-desc') return priceB - priceA;
         if (currentSort === 'rating') return b.rating - a.rating;
-        // Default: curated (featured first)
+
+        // Default: preserve smart search relevance when searching, otherwise curated (featured first)
+        if (activeQuery.trim()) {
+          return (searchRank.get(a.id) ?? 9999) - (searchRank.get(b.id) ?? 9999);
+        }
         return (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0);
       });
-  }, [products, currentCategory, currentQuery, currentPriceRange, currentInStockOnly, currentSort]);
+  }, [
+    products,
+    activeQuery,
+    smartSearchResult,
+    currentCategory,
+    currentPriceRange,
+    currentInStockOnly,
+    currentSort,
+  ]);
 
   // Active filters count
   const activeFiltersCount = useMemo(() => {
@@ -117,23 +157,62 @@ export const Shop: React.FC = () => {
     setIsFilterSheetOpen(false);
   };
 
+  const handleSelectSuggestion = (product: Product) => {
+    setIsAutocompleteOpen(false);
+    setHighlightedIndex(-1);
+    navigate(`/product/${product.slug}`);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const visibleProducts = smartSearchResult.products.slice(0, 6);
+    if (e.key === 'ArrowDown' && visibleProducts.length > 0) {
+      e.preventDefault();
+      setIsAutocompleteOpen(true);
+      setHighlightedIndex((prev) => (prev + 1) % visibleProducts.length);
+    } else if (e.key === 'ArrowUp' && visibleProducts.length > 0) {
+      e.preventDefault();
+      setIsAutocompleteOpen(true);
+      setHighlightedIndex((prev) => (prev <= 0 ? visibleProducts.length - 1 : prev - 1));
+    } else if (e.key === 'Enter') {
+      if (isAutocompleteOpen && highlightedIndex >= 0 && visibleProducts[highlightedIndex]) {
+        e.preventDefault();
+        handleSelectSuggestion(visibleProducts[highlightedIndex]);
+      } else {
+        setIsAutocompleteOpen(false);
+      }
+    }
+  };
+
   return (
     <div className="flex flex-col w-full pt-4 pb-16">
-      {/* Search Field */}
-      <div className="relative w-full mb-6">
+      {/* Search Field with Smart Autocomplete */}
+      <div ref={searchContainerRef} className="relative w-full mb-6 z-30">
         <div className="relative flex items-center w-full h-12 bg-white rounded-full border border-[#EADFD0] shadow-[0_4px_20px_-2px_rgba(139,94,60,0.06)] px-4 focus-within:border-[#1F3D2B] focus-within:ring-1 focus-within:ring-[#1F3D2B]">
           <Search className="w-5 h-5 text-[#8B5E3C] mr-2.5 shrink-0" />
           <input
             type="search"
             value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search products..."
+            onFocus={() => {
+              if (searchInput.trim()) setIsAutocompleteOpen(true);
+            }}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              setHighlightedIndex(-1);
+              setIsAutocompleteOpen(Boolean(e.target.value.trim()));
+            }}
+            onKeyDown={handleSearchKeyDown}
+            placeholder="Search products (e.g. cashews, cranberries, dates)..."
+            aria-autocomplete="list"
             className="w-full bg-transparent border-0 outline-none text-base sm:text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 pr-8"
           />
           {searchInput && (
             <button
               type="button"
-              onClick={() => setSearchInput('')}
+              onClick={() => {
+                setSearchInput('');
+                setIsAutocompleteOpen(false);
+                setHighlightedIndex(-1);
+              }}
               aria-label="Clear search"
               className="absolute right-3 w-6 h-6 rounded-full bg-[#f0eded] text-[#6B6B6B] hover:text-[#1F3D2B] flex items-center justify-center transition-colors"
             >
@@ -141,6 +220,24 @@ export const Shop: React.FC = () => {
             </button>
           )}
         </div>
+
+        {isAutocompleteOpen && searchInput.trim() && (
+          <div className="absolute left-0 right-0 top-full">
+            <SearchSuggestionsDropdown
+              query={searchInput}
+              searchResult={smartSearchResult}
+              onSelectProduct={handleSelectSuggestion}
+              onViewAll={() => setIsAutocompleteOpen(false)}
+              onQuickTerm={(term) => {
+                setSearchInput(term);
+                setIsAutocompleteOpen(false);
+              }}
+              highlightedIndex={highlightedIndex}
+              onHoverIndex={setHighlightedIndex}
+              maxItems={6}
+            />
+          </div>
+        )}
       </div>
 
       {/* Editorial Section Header */}
@@ -181,11 +278,17 @@ export const Shop: React.FC = () => {
       </div>
 
       {/* Toolbar: Count + Filter Button + Sort Button */}
-      <div className="flex items-center justify-between pb-3 mb-6 border-b border-[#EADFD0]">
-        <div className="flex items-center gap-2">
+      <div className="flex items-center justify-between pb-3 mb-6 border-b border-[#EADFD0] gap-2 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="font-sans text-sm font-semibold text-[#1F3D2B] tabular-nums">
             {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
           </span>
+          {activeQuery.trim() && smartSearchResult.didYouMean && filteredProducts.length > 0 && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FBF7F0] border border-[#EADFD0] text-[11px] font-medium text-[#8B5E3C]">
+              <Sparkles className="w-3 h-3 text-[#B5741E]" />
+              Showing matches for &ldquo;{smartSearchResult.didYouMean}&rdquo;
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -323,14 +426,29 @@ export const Shop: React.FC = () => {
 
           {products.length > 0 && (
             <>
-              <button
-                type="button"
-                onClick={handleResetFilters}
-                className="h-11 px-6 rounded-full bg-[#1F3D2B] text-white text-xs font-semibold flex items-center gap-2 hover:bg-[#162C1F] shadow-sm active:scale-95 transition-all mb-6"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Reset All Filters</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6">
+                {activeQuery.trim() && currentCategory !== 'all' && smartSearchResult.products.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => updateParam('category', 'all')}
+                    className="h-11 px-6 rounded-full bg-[#B5741E] text-white text-xs font-semibold flex items-center gap-2 hover:bg-[#9C6117] shadow-sm active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>
+                      Show {smartSearchResult.products.length}{' '}
+                      {smartSearchResult.products.length === 1 ? 'match' : 'matches'} across all categories
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="h-11 px-6 rounded-full bg-[#1F3D2B] text-white text-xs font-semibold flex items-center gap-2 hover:bg-[#162C1F] shadow-sm active:scale-95 transition-all cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Reset All Filters</span>
+                </button>
+              </div>
 
               <div className="flex flex-col items-center">
                 <span className="text-[11px] uppercase font-bold text-[#8B5E3C] tracking-wider mb-2">

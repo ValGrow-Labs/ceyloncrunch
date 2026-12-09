@@ -126,14 +126,15 @@ export const Contact: React.FC = () => {
 
             <div className="pt-2 border-t border-[#EADFD0]/80 space-y-1">
               <span className="font-bold text-[#1F3D2B] block">Hours</span>
-              <p className="text-[11px] text-[#6B6B6B]">Monday – Saturday: 9:00 AM – 6:00 PM</p>
-              <p className="text-[11px] text-[#6B6B6B]">Sunday: Closed</p>
+              <p className="text-[11px] text-[#6B6B6B]">Monday–Saturday: 9 AM–7 PM</p>
+              <p className="text-[11px] text-[#6B6B6B]">Sunday: 9 AM–2 PM</p>
             </div>
 
             <div className="pt-2 border-t border-[#EADFD0]/80 space-y-1">
               <span className="font-bold text-[#1F3D2B] block">Social</span>
               <p className="text-[11px] text-[#6B6B6B]">Instagram: @ceyloncrunch</p>
               <p className="text-[11px] text-[#6B6B6B]">Facebook: Ceylon Crunch</p>
+              <p className="text-[11px] text-[#6B6B6B]">TikTok: @ceyloncrunchlk</p>
             </div>
           </div>
 

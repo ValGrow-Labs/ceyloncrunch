@@ -1,23 +1,46 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { useStore } from '../../lib/store';
-import { CATALOG_DIRECTORY } from '../../data/products';
+import { CATALOG_DIRECTORY, Product } from '../../data/products';
+import { smartSearchProducts } from '../../lib/smartSearch';
+import { SearchSuggestionsDropdown } from '../search/SearchSuggestionsDropdown';
 import { Search, ShoppingBag, Menu, X, UserRound, ArrowRight, Phone, ChevronDown, LogIn } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { itemCount, patronProfile, isAdmin, customerEmail } = useStore();
+  const { itemCount, patronProfile, isAdmin, customerEmail, products } = useStore();
   const navigate = useNavigate();
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileSearchQuery, setMobileSearchQuery] = useState('');
+  const [desktopHighlightIndex, setDesktopHighlightIndex] = useState(-1);
+  const [mobileHighlightIndex, setMobileHighlightIndex] = useState(-1);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isShopMenuOpen, setIsShopMenuOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const desktopSearchContainerRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const shopMenuRef = useRef<HTMLDivElement>(null);
+
+  const desktopSearchResult = useMemo(
+    () => smartSearchProducts(products, searchQuery),
+    [products, searchQuery]
+  );
+
+  const mobileSearchResult = useMemo(
+    () => smartSearchProducts(products, mobileSearchQuery),
+    [products, mobileSearchQuery]
+  );
+
+  useEffect(() => {
+    setDesktopHighlightIndex(-1);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    setMobileHighlightIndex(-1);
+  }, [mobileSearchQuery]);
 
   // Focus search input when search opens
   useEffect(() => {
@@ -64,8 +87,27 @@ export const Header: React.FC = () => {
     };
   }, [isMenuOpen]);
 
+  const handleSelectDesktopProduct = (product: Product) => {
+    navigate(`/product/${product.slug}`);
+    setIsSearchOpen(false);
+    setSearchQuery('');
+    setDesktopHighlightIndex(-1);
+  };
+
+  const handleSelectMobileProduct = (product: Product) => {
+    navigate(`/product/${product.slug}`);
+    setIsMenuOpen(false);
+    setMobileSearchQuery('');
+    setMobileHighlightIndex(-1);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const visibleDesktop = desktopSearchResult.products.slice(0, 6);
+    if (desktopHighlightIndex >= 0 && visibleDesktop[desktopHighlightIndex]) {
+      handleSelectDesktopProduct(visibleDesktop[desktopHighlightIndex]);
+      return;
+    }
     if (searchQuery.trim()) {
       navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
       setIsSearchOpen(false);
@@ -74,10 +116,39 @@ export const Header: React.FC = () => {
 
   const handleMobileSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const visibleMobile = mobileSearchResult.products.slice(0, 5);
+    if (mobileHighlightIndex >= 0 && visibleMobile[mobileHighlightIndex]) {
+      handleSelectMobileProduct(visibleMobile[mobileHighlightIndex]);
+      return;
+    }
     if (mobileSearchQuery.trim()) {
       navigate(`/shop?q=${encodeURIComponent(mobileSearchQuery.trim())}`);
       setIsMenuOpen(false);
       setMobileSearchQuery('');
+    }
+  };
+
+  const handleDesktopSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const visibleCount = Math.min(6, desktopSearchResult.products.length);
+    if (visibleCount === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setDesktopHighlightIndex((prev) => (prev + 1) % visibleCount);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setDesktopHighlightIndex((prev) => (prev <= 0 ? visibleCount - 1 : prev - 1));
+    }
+  };
+
+  const handleMobileSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const visibleCount = Math.min(5, mobileSearchResult.products.length);
+    if (visibleCount === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setMobileHighlightIndex((prev) => (prev + 1) % visibleCount);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setMobileHighlightIndex((prev) => (prev <= 0 ? visibleCount - 1 : prev - 1));
     }
   };
 
@@ -266,8 +337,11 @@ export const Header: React.FC = () => {
 
         {/* Collapsible Search Bar (Dropdown) */}
         {isSearchOpen && (
-          <div className="w-full bg-[#FBF7F0] border-t border-[#EADFD0] px-4 py-3 shadow-inner animate-in fade-in slide-in-from-top-2">
-            <div className="max-w-[700px] mx-auto">
+          <div
+            ref={desktopSearchContainerRef}
+            className="w-full bg-[#FBF7F0] border-t border-[#EADFD0] px-4 py-3 shadow-inner animate-in fade-in slide-in-from-top-2"
+          >
+            <div className="max-w-[700px] mx-auto relative">
               <form onSubmit={handleSearchSubmit} className="relative flex items-center">
                 <Search className="w-5 h-5 text-[#8B5E3C] absolute left-3.5" />
                 <input
@@ -275,16 +349,33 @@ export const Header: React.FC = () => {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search jumbo cashews, Medjool dates, cinnamon quills..."
+                  onKeyDown={handleDesktopSearchKeyDown}
+                  placeholder="Search jumbo cashews, cranberries, Medjool dates, cinnamon..."
+                  aria-autocomplete="list"
                   className="w-full h-11 pl-11 pr-24 rounded-full bg-white border border-[#EADFD0] text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 focus:outline-none focus:border-[#1F3D2B] focus:ring-1 focus:ring-[#1F3D2B] shadow-xs"
                 />
                 <button
                   type="submit"
-                  className="absolute right-1.5 px-4 py-1.5 rounded-full bg-[#1F3D2B] text-white text-xs font-semibold hover:bg-[#162C1F] transition-colors"
+                  className="absolute right-1.5 px-4 py-1.5 rounded-full bg-[#1F3D2B] text-white text-xs font-semibold hover:bg-[#162C1F] transition-colors cursor-pointer"
                 >
                   Search
                 </button>
               </form>
+              <SearchSuggestionsDropdown
+                query={searchQuery}
+                searchResult={desktopSearchResult}
+                onSelectProduct={handleSelectDesktopProduct}
+                onViewAll={() => {
+                  if (searchQuery.trim()) {
+                    navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
+                    setIsSearchOpen(false);
+                  }
+                }}
+                onQuickTerm={(term) => setSearchQuery(term)}
+                highlightedIndex={desktopHighlightIndex}
+                onHoverIndex={setDesktopHighlightIndex}
+                maxItems={6}
+              />
             </div>
           </div>
         )}
@@ -383,8 +474,10 @@ export const Header: React.FC = () => {
                   type="search"
                   value={mobileSearchQuery}
                   onChange={(e) => setMobileSearchQuery(e.target.value)}
+                  onKeyDown={handleMobileSearchKeyDown}
                   placeholder="Search products, nuts, dates, spices..."
                   aria-label="Search all products"
+                  aria-autocomplete="list"
                   className="w-full h-11 pl-10 pr-20 rounded-2xl bg-white border border-[#EADFD0] text-xs sm:text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 focus:outline-none focus:border-[#1F3D2B] focus:ring-1 focus:ring-[#1F3D2B] shadow-2xs transition-all"
                 />
                 <button
@@ -394,6 +487,23 @@ export const Header: React.FC = () => {
                   Search
                 </button>
               </form>
+              <SearchSuggestionsDropdown
+                query={mobileSearchQuery}
+                searchResult={mobileSearchResult}
+                onSelectProduct={handleSelectMobileProduct}
+                onViewAll={() => {
+                  if (mobileSearchQuery.trim()) {
+                    navigate(`/shop?q=${encodeURIComponent(mobileSearchQuery.trim())}`);
+                    setIsMenuOpen(false);
+                    setMobileSearchQuery('');
+                  }
+                }}
+                onQuickTerm={(term) => setMobileSearchQuery(term)}
+                highlightedIndex={mobileHighlightIndex}
+                onHoverIndex={setMobileHighlightIndex}
+                maxItems={5}
+                compact
+              />
             </div>
 
             {/* Menu Links */}

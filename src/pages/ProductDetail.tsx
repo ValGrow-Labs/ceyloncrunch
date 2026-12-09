@@ -163,11 +163,6 @@ export const ProductDetail: React.FC = () => {
   // Pairs Well With products
   const pairedProducts = products.filter((p) => product.pairsWithIds.includes(p.id) && p.isActive !== false);
 
-  const discountPercent =
-    currentVariant && currentVariant.originalPrice && currentVariant.originalPrice > currentVariant.price
-      ? Math.round(((currentVariant.originalPrice - currentVariant.price) / currentVariant.originalPrice) * 100)
-      : null;
-
   return (
     <div className="flex flex-col w-full pb-36 lg:pb-16">
       {/* Breadcrumb Navigation & Share */}
@@ -328,16 +323,6 @@ export const ProductDetail: React.FC = () => {
               <span className="font-serif text-2xl lg:text-3xl text-[#1F3D2B] font-bold tracking-tight tabular-nums">
                 {formatRs(currentVariant.price)}
               </span>
-              {currentVariant.originalPrice && currentVariant.originalPrice > currentVariant.price && (
-                <span className="text-sm text-[#6B6B6B] line-through opacity-70 tabular-nums">
-                  {formatRs(currentVariant.originalPrice)}
-                </span>
-              )}
-              {discountPercent && discountPercent > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#ffdcc5] text-[#301400] text-xs font-semibold">
-                  Save {discountPercent}%
-                </span>
-              )}
               <span className="text-xs text-[#6B6B6B] ml-auto">VAT incl.</span>
             </div>
           )}

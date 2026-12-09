@@ -163,10 +163,10 @@ export const OCCASIONS = [
 
 function makeVariants(prefix: string, p100: number, p250: number, p500: number, p1k: number): ProductVariant[] {
   return [
-    { id: `${prefix}-100g`, weight: '100g', price: p100, originalPrice: Math.round(p100 * 1.15), stock: 25 },
-    { id: `${prefix}-250g`, weight: '250g', price: p250, originalPrice: Math.round(p250 * 1.15), stock: 20 },
-    { id: `${prefix}-500g`, weight: '500g', price: p500, originalPrice: Math.round(p500 * 1.12), stock: 15 },
-    { id: `${prefix}-1kg`, weight: '1kg', price: p1k, originalPrice: Math.round(p1k * 1.1), stock: 10 },
+    { id: `${prefix}-100g`, weight: '100g', price: p100, stock: 25 },
+    { id: `${prefix}-250g`, weight: '250g', price: p250, stock: 20 },
+    { id: `${prefix}-500g`, weight: '500g', price: p500, stock: 15 },
+    { id: `${prefix}-1kg`, weight: '1kg', price: p1k, stock: 10 },
   ];
 }
 
@@ -271,9 +271,9 @@ export const INITIAL_PRODUCTS: Product[] = [
     shelfLife: '6 Months',
     allergenNotice: 'Contains various tree nuts and sesame.',
     variants: [
-      { id: 'curated-hamper-standard', weight: 'Standard Wicker Basket', price: 6500, originalPrice: 7200, stock: 15 },
-      { id: 'curated-hamper-deluxe', weight: 'Deluxe Grand Basket', price: 9800, originalPrice: 11000, stock: 12 },
-      { id: 'curated-hamper-royal', weight: 'Royal Executive Chest', price: 14500, originalPrice: 16000, stock: 8 },
+      { id: 'curated-hamper-standard', weight: 'Standard Wicker Basket', price: 6500, stock: 15 },
+      { id: 'curated-hamper-deluxe', weight: 'Deluxe Grand Basket', price: 9800, stock: 12 },
+      { id: 'curated-hamper-royal', weight: 'Royal Executive Chest', price: 14500, stock: 8 },
     ],
     pairsWithIds: ['prod-nuts-box', 'prod-roasted-cashews'],
     isFeatured: true,
@@ -300,8 +300,8 @@ export const INITIAL_PRODUCTS: Product[] = [
     shelfLife: '6 Months',
     allergenNotice: 'Contains tree nuts.',
     variants: [
-      { id: 'nuts-box-400g', weight: '400g Keepsake Box', price: 4800, originalPrice: 5400, stock: 20 },
-      { id: 'nuts-box-800g', weight: '800g Family Feast Box', price: 8200, originalPrice: 9200, stock: 15 },
+      { id: 'nuts-box-400g', weight: '400g Keepsake Box', price: 4800, stock: 20 },
+      { id: 'nuts-box-800g', weight: '800g Family Feast Box', price: 8200, stock: 15 },
     ],
     pairsWithIds: ['prod-curated-hamper'],
     isFeatured: true,

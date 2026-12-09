@@ -14,7 +14,9 @@ export const WhatsAppButton: React.FC = () => {
 
   const whatsappUrl =
     'https://wa.me/94779443867?text=' +
-    encodeURIComponent('Hello Ceylon Crunch, I would like to inquire about your handcrafted provisions.');
+    encodeURIComponent(
+      'Hello, I would like to inquire about your handcrafted provisions. Please tell me about your products.'
+    );
 
   return (
     <aside

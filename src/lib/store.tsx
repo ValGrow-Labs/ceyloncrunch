@@ -910,7 +910,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               id: v.id,
               weight: v.weight,
               price: Number(v.price),
-              originalPrice: v.original_price ? Number(v.original_price) : undefined,
               stock: v.stock,
             }))),
             pairsWithIds: [],

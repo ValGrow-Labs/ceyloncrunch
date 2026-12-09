@@ -15,7 +15,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compact = fal
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
-  const { price, inStock, originalPrice, discountPercent, weight } = getLowestPrice(product);
+  const { price, inStock, weight } = getLowestPrice(product);
   const displayWeight = weight || product.variants[0]?.weight;
   const categoryLabel = CATEGORIES.find((category) => category.slug === product.category)?.name ?? product.category.replace(/-/g, ' ');
 
@@ -108,19 +108,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compact = fal
 
         <div className="flex items-center justify-between gap-1.5 pt-2.5 sm:pt-3 mt-1.5 border-t border-[#EADFD0]/60">
           <div className="min-w-0 flex-1">
-            {discountPercent && discountPercent > 0 && (
-              <div className="flex items-center gap-1.5 leading-none mb-1">
-                <span className="px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-bold bg-[#E8F5E9] text-[#1B5E20] border border-[#A5D6A7] leading-none">
-                  {discountPercent}% OFF
-                </span>
-              </div>
-            )}
             <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap">
-              {originalPrice && originalPrice > price && (
-                <span className="text-[10px] sm:text-xs text-[#8C827A] line-through tabular-nums leading-none font-normal">
-                  {formatRs(originalPrice)}
-                </span>
-              )}
               <span className="font-sans font-bold text-[#1F3D2B] text-xs sm:text-[15px] tabular-nums leading-none">
                 {formatRs(price)}
               </span>

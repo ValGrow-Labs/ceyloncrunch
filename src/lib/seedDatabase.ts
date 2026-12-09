@@ -83,7 +83,7 @@ export async function seedProductsToSupabase(): Promise<{
               product_id: productId,
               weight: variant.weight,
               price: variant.price,
-              original_price: variant.originalPrice,
+              original_price: null,
               stock: variant.stock,
             },
           ]);

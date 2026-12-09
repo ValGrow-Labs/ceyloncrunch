@@ -8,7 +8,6 @@ import {
   Package,
   MapPin,
   Heart,
-  Tag,
   Sliders,
   ArrowRight,
   Search,
@@ -68,51 +67,7 @@ export const SRI_LANKAN_DISTRICTS = [
   'Mullaitivu',
 ];
 
-interface VoucherItem {
-  code: string;
-  title: string;
-  description: string;
-  minSpend: number;
-  discount: string;
-  badge: string;
-}
-
-const ACTIVE_VOUCHERS: VoucherItem[] = [
-  {
-    code: 'CRUNCH10',
-    title: '10% Small-Batch Harvest Discount',
-    description: 'Enjoy 10% off on all artisan nuts, dried fruits, and whole spices.',
-    minSpend: 4000,
-    discount: '10% OFF',
-    badge: 'Popular',
-  },
-  {
-    code: 'HARVESTFREESHIP',
-    title: 'Complimentary Island Delivery',
-    description: 'Free expedited delivery across all 25 districts of Sri Lanka.',
-    minSpend: 3500,
-    discount: 'FREE SHIPPING',
-    badge: 'Island-wide',
-  },
-  {
-    code: 'CEYLONVIP',
-    title: 'Rs. 500 Off Luxury Hampers',
-    description: 'Applicable on premium wooden boxes, curated gift hampers, and reserve harvests.',
-    minSpend: 8000,
-    discount: 'Rs. 500 OFF',
-    badge: 'VIP Reserve',
-  },
-  {
-    code: 'FIRSTCRUNCH',
-    title: 'Rs. 250 First Customer Welcome',
-    description: 'Welcome gift for new customers tasting Ceylon Crunch small-batch provisions.',
-    minSpend: 3000,
-    discount: 'Rs. 250 OFF',
-    badge: 'Welcome Gift',
-  },
-];
-
-type ProfileTab = 'orders' | 'addresses' | 'wishlist' | 'perks' | 'preferences';
+type ProfileTab = 'orders' | 'addresses' | 'wishlist' | 'preferences';
 
 export interface ProfileProps {
   defaultMode?: 'signin' | 'signup';
@@ -146,7 +101,6 @@ export const Profile: React.FC<ProfileProps> = ({ defaultMode }) => {
   } = useStore();
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('orders');
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [copiedWaybill, setCopiedWaybill] = useState<string | null>(null);
 
   // Search & Filter Orders
@@ -269,14 +223,6 @@ export const Profile: React.FC<ProfileProps> = ({ defaultMode }) => {
   const recommendedProducts = useMemo(() => {
     return products.slice(0, 4);
   }, [products]);
-
-  // Copy voucher handler
-  const handleCopyVoucher = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    showToast(`Coupon ${code} copied! Apply at checkout.`);
-    setTimeout(() => setCopiedCode(null), 2500);
-  };
 
   // Copy waybill handler
   const handleCopyWaybill = (waybill: string) => {
@@ -1153,22 +1099,6 @@ export const Profile: React.FC<ProfileProps> = ({ defaultMode }) => {
 
         <button
           type="button"
-          onClick={() => setActiveTab('perks')}
-          className={`px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-t-xl font-sans text-xs sm:text-sm font-semibold transition-all relative whitespace-nowrap flex items-center gap-1.5 sm:gap-2 ${
-            activeTab === 'perks'
-              ? 'text-[#1F3D2B] bg-white border-t-2 border-[#1F3D2B] shadow-xs'
-              : 'text-[#6B6B6B] hover:text-[#1F3D2B] hover:bg-white/40'
-          }`}
-        >
-          <Tag className="w-4 h-4 text-[#C5A059]" />
-          <span>Coupons & Discounts</span>
-          <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-[#C5A059]/20 text-[#8B5E3C]">
-            4 Active
-          </span>
-        </button>
-
-        <button
-          type="button"
           onClick={() => setActiveTab('preferences')}
           className={`px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-t-xl font-sans text-xs sm:text-sm font-semibold transition-all relative whitespace-nowrap flex items-center gap-1.5 sm:gap-2 ${
             activeTab === 'preferences'
@@ -1738,70 +1668,7 @@ export const Profile: React.FC<ProfileProps> = ({ defaultMode }) => {
       )}
 
       {/* ============================================================ */}
-      {/* TAB 4: COUPONS & DISCOUNTS */}
-      {/* ============================================================ */}
-      {activeTab === 'perks' && (
-        <div className="space-y-6">
-          <div>
-            <h2 className="font-serif text-xl font-bold text-[#1F3D2B]">
-              Active Discount Coupons & Offers
-            </h2>
-            <p className="text-xs text-[#6B6B6B]">
-              Copy any code below and paste it during checkout to claim your savings.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {ACTIVE_VOUCHERS.map((v) => (
-              <div
-                key={v.code}
-                className="bg-white rounded-2xl border-2 border-dashed border-[#C5A059]/60 p-5 relative overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#C5A059]/20 text-[#8B5E3C] mb-1.5">
-                      {v.badge}
-                    </span>
-                    <h3 className="font-serif text-base font-bold text-[#1F3D2B]">
-                      {v.title}
-                    </h3>
-                    <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
-                      {v.description}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <span className="font-serif text-sm font-bold text-[#8B5E3C]">
-                      {v.discount}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#EADFD0] flex items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#6B6B6B]">
-                    Min order: <strong>{formatRs(v.minSpend)}</strong>
-                  </span>
-
-                  <button
-                    type="button"
-                    onClick={() => handleCopyVoucher(v.code)}
-                    className="px-3.5 py-1.5 rounded-xl bg-[#FAF8F4] hover:bg-[#1F3D2B] hover:text-white text-[#1F3D2B] border border-[#1F3D2B]/30 font-mono text-xs font-bold transition-all flex items-center gap-1.5 active:scale-98"
-                  >
-                    <span>{v.code}</span>
-                    {copiedCode === v.code ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ============================================================ */}
-      {/* TAB 5: DIETARY PREFERENCES & SUPPORT */}
+      {/* TAB 4: DIETARY PREFERENCES & SUPPORT */}
       {/* ============================================================ */}
       {activeTab === 'preferences' && (
         <div className="space-y-6">
