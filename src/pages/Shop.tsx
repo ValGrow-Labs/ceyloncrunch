@@ -190,7 +190,8 @@ export const Shop: React.FC = () => {
         <div className="relative flex items-center w-full h-12 bg-white rounded-full border border-[#EADFD0] shadow-[0_4px_20px_-2px_rgba(139,94,60,0.06)] px-4 focus-within:border-[#1F3D2B] focus-within:ring-1 focus-within:ring-[#1F3D2B]">
           <Search className="w-5 h-5 text-[#8B5E3C] mr-2.5 shrink-0" />
           <input
-            type="search"
+            type="text"
+            enterKeyHint="search"
             value={searchInput}
             onFocus={() => {
               if (searchInput.trim()) setIsAutocompleteOpen(true);
