@@ -202,7 +202,7 @@ export const Home: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. CATEGORY MAIN HEADLINES STRIP (4-Row 2-Column on mobile) */}
+      {/* 2. CATEGORY MAIN HEADLINES STRIP */}
       <motion.section
         initial={{ opacity: 0, y: 16 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -210,24 +210,24 @@ export const Home: React.FC = () => {
         transition={{ duration: 0.4 }}
         className="bg-white border border-[#EADFD0] rounded-2xl p-4 sm:p-5 shadow-2xs"
       >
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4 text-left">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:justify-center lg:grid lg:grid-cols-7 gap-3 sm:gap-4 items-end text-left">
           {[
             { title: 'NUTS', slug: 'nuts' },
             { title: 'DRIED FRUITS', slug: 'dried-fruits' },
             { title: 'DATES', slug: 'dates' },
             { title: 'SEEDS', slug: 'seeds' },
             { title: 'SPICES', slug: 'spices' },
-            { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products' },
             { title: 'GIFTS & HAMPERS', slug: 'gifting', isCustom: true },
-          ].map((cat) => (
+            { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products' },
+          ].map((cat, idx) => (
             <Link
               key={cat.slug}
               to={cat.isCustom ? `/${cat.slug}` : `/category/${cat.slug}`}
-              className={`group block border-b-2 border-[#EADFD0] hover:border-[#B5741E] pb-2 transition-all ${
-                cat.slug === 'gourmia-products' ? 'col-span-2 sm:col-span-1' : ''
+              className={`group flex flex-col justify-end h-full border-b-2 border-[#EADFD0] hover:border-[#B5741E] pb-2 transition-all sm:px-2 lg:px-0 ${
+                idx === 6 ? 'col-span-2 lg:col-span-1' : ''
               }`}
             >
-              <span className="font-sans text-xs sm:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors block text-center sm:text-left leading-tight">
+              <span className="font-sans text-xs sm:text-[12px] xl:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors block text-center leading-tight">
                 {cat.title}
               </span>
             </Link>
@@ -430,7 +430,9 @@ export const Home: React.FC = () => {
             >
               <Link
                 to={cat.isCustomRoute ? `/${cat.slug}` : `/category/${cat.slug}`}
-                className="group relative block rounded-2xl overflow-hidden aspect-[4/3] shadow-sm hover:shadow-xl border border-[#EADFD0] bg-[#f6f3f2] transition-shadow duration-300"
+                className={`group relative block rounded-2xl overflow-hidden shadow-sm hover:shadow-xl border border-[#EADFD0] bg-[#f6f3f2] transition-shadow duration-300 ${
+                  idx === 6 ? 'aspect-[8/3]' : 'aspect-[4/3]'
+                }`}
               >
                 <img
                   src={cat.image}

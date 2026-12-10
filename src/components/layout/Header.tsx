@@ -20,6 +20,7 @@ export const Header: React.FC = () => {
   const [isShopMenuOpen, setIsShopMenuOpen] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchToggleBtnRef = useRef<HTMLButtonElement>(null);
   const desktopSearchContainerRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const shopMenuRef = useRef<HTMLDivElement>(null);
@@ -74,6 +75,23 @@ export const Header: React.FC = () => {
     document.addEventListener('pointerdown', handlePointerDown);
     return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [isShopMenuOpen]);
+
+  useEffect(() => {
+    if (!isSearchOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (
+        !desktopSearchContainerRef.current?.contains(target) &&
+        !searchToggleBtnRef.current?.contains(target)
+      ) {
+        setIsSearchOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [isSearchOpen]);
 
   // Lock body scroll when menu drawer is open
   useEffect(() => {
@@ -221,7 +239,7 @@ export const Header: React.FC = () => {
                   >
                     <div className="rounded-2xl border border-[#EADFD0] bg-white p-5 sm:p-6 shadow-2xl">
                       {/* Category Headlines Only - Balanced Grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 lg:gap-4 items-end">
+                      <div className="flex flex-wrap items-end justify-between gap-3 lg:gap-4">
                         {[
                           { title: 'ALL PRODUCTS', slug: 'all', href: '/shop' },
                           { title: 'NUTS', slug: 'nuts', href: '/category/nuts' },
@@ -235,9 +253,9 @@ export const Header: React.FC = () => {
                             key={cat.slug}
                             to={cat.href}
                             onClick={() => setIsShopMenuOpen(false)}
-                            className="group flex flex-col items-center justify-end h-11 pb-2.5 border-b-2 border-[#EADFD0] hover:border-[#B5741E] transition-all"
+                            className="group flex-1 min-w-[110px] flex flex-col items-center justify-end h-11 pb-2.5 border-b-2 border-[#EADFD0] hover:border-[#B5741E] transition-all"
                           >
-                            <span className="font-sans text-[11px] sm:text-xs lg:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors whitespace-nowrap text-center leading-none">
+                            <span className="font-sans text-[11px] xl:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors whitespace-nowrap text-center leading-none">
                               {cat.title}
                             </span>
                           </Link>
@@ -279,12 +297,14 @@ export const Header: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Search Trigger */}
             <button
+              ref={searchToggleBtnRef}
               type="button"
               onClick={() => setIsSearchOpen(!isSearchOpen)}
-              aria-label="Search provisions"
-              className="w-10 h-10 rounded-full flex items-center justify-center text-[#424843] hover:text-[#1F3D2B] hover:bg-[#EADFD0]/40 transition-colors"
+              aria-label={isSearchOpen ? 'Close search' : 'Search provisions'}
+              aria-expanded={isSearchOpen}
+              className="w-10 h-10 rounded-full flex items-center justify-center text-[#424843] hover:text-[#1F3D2B] hover:bg-[#EADFD0]/40 transition-colors cursor-pointer"
             >
-              <Search className="w-5 h-5" />
+              {isSearchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
             </button>
 
             {/* Cart Button */}
@@ -337,23 +357,34 @@ export const Header: React.FC = () => {
 
         {/* Collapsible Search Bar (Dropdown) */}
         {isSearchOpen && (
-          <div
-            ref={desktopSearchContainerRef}
-            className="w-full bg-[#FBF7F0] border-t border-[#EADFD0] px-4 py-3 shadow-inner animate-in fade-in slide-in-from-top-2"
-          >
-            <div className="max-w-[700px] mx-auto relative">
+          <div className="absolute left-0 right-0 top-full px-4 pt-3 pointer-events-none animate-in fade-in slide-in-from-top-2">
+            <div ref={desktopSearchContainerRef} className="max-w-[700px] mx-auto relative pointer-events-auto">
               <form onSubmit={handleSearchSubmit} className="relative flex items-center">
                 <Search className="w-5 h-5 text-[#8B5E3C] absolute left-3.5" />
                 <input
                   ref={searchInputRef}
-                  type="search"
+                  type="text"
+                  enterKeyHint="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   onKeyDown={handleDesktopSearchKeyDown}
                   placeholder="Search jumbo cashews, cranberries, Medjool dates, cinnamon..."
                   aria-autocomplete="list"
-                  className="w-full h-11 pl-11 pr-24 rounded-full bg-white border border-[#EADFD0] text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 focus:outline-none focus:border-[#1F3D2B] focus:ring-1 focus:ring-[#1F3D2B] shadow-xs"
+                  className="w-full h-11 pl-11 pr-32 rounded-full bg-white/95 backdrop-blur-md border border-[#EADFD0] text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 focus:outline-none focus:border-[#1F3D2B] focus:ring-1 focus:ring-[#1F3D2B] shadow-lg"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search query"
+                    className="absolute right-22 w-6 h-6 rounded-full bg-[#f0eded] text-[#6B6B6B] hover:text-[#1F3D2B] flex items-center justify-center transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="absolute right-1.5 px-4 py-1.5 rounded-full bg-[#1F3D2B] text-white text-xs font-semibold hover:bg-[#162C1F] transition-colors cursor-pointer"

@@ -140,6 +140,5 @@ describe('Smart Search Engine', () => {
     assert.ok(headerCode.includes('smartSearchProducts'));
     assert.ok(headerCode.includes('SearchSuggestionsDropdown'));
     assert.ok(shopCode.includes('smartSearchProducts'));
-    assert.ok(shopCode.includes('SearchSuggestionsDropdown'));
   });
 });

@@ -1,16 +1,14 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { CATEGORIES, getLowestPrice, Product } from '../data/products';
+import { CATEGORIES, getLowestPrice } from '../data/products';
 import { smartSearchProducts } from '../lib/smartSearch';
-import { SearchSuggestionsDropdown } from '../components/search/SearchSuggestionsDropdown';
 import { ProductCard } from '../components/product/ProductCard';
 import { Search, X, SlidersHorizontal, ArrowUpDown, Check, RefreshCw, Sparkles } from 'lucide-react';
 
 export const Shop: React.FC = () => {
   const { products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
 
   // URL state
   const currentCategory = searchParams.get('category') || 'all';
@@ -19,59 +17,10 @@ export const Shop: React.FC = () => {
   const currentPriceRange = searchParams.get('price') || 'all';
   const currentInStockOnly = searchParams.get('inStock') === 'true';
 
-  // Local search input with autocomplete & instant smart filtering
-  const [searchInput, setSearchInput] = useState(currentQuery);
-  const [isAutocompleteOpen, setIsAutocompleteOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isFilterSheetOpen, setIsFilterSheetOpen] = useState(false);
   const [isSortMenuOpen, setIsSortMenuOpen] = useState(false);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
 
-  // Sync search input when URL changes
-  useEffect(() => {
-    setSearchInput(currentQuery);
-  }, [currentQuery]);
-
-  // Close autocomplete dropdown on outside click or Escape
-  useEffect(() => {
-    const handlePointerDown = (event: PointerEvent) => {
-      if (!searchContainerRef.current?.contains(event.target as Node)) {
-        setIsAutocompleteOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setIsAutocompleteOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
-
-  // Debounced URL sync
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (searchInput !== currentQuery) {
-        setSearchParams((prev) => {
-          const next = new URLSearchParams(prev);
-          if (searchInput.trim()) {
-            next.set('q', searchInput.trim());
-          } else {
-            next.delete('q');
-          }
-          return next;
-        });
-      }
-    }, 200);
-
-    return () => clearTimeout(timer);
-  }, [searchInput, currentQuery, setSearchParams]);
-
-  const activeQuery = searchInput;
+  const activeQuery = currentQuery;
 
   const smartSearchResult = useMemo(
     () => smartSearchProducts(products, activeQuery),
@@ -153,93 +102,11 @@ export const Shop: React.FC = () => {
 
   const handleResetFilters = () => {
     setSearchParams(new URLSearchParams());
-    setSearchInput('');
     setIsFilterSheetOpen(false);
-  };
-
-  const handleSelectSuggestion = (product: Product) => {
-    setIsAutocompleteOpen(false);
-    setHighlightedIndex(-1);
-    navigate(`/product/${product.slug}`);
-  };
-
-  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    const visibleProducts = smartSearchResult.products.slice(0, 6);
-    if (e.key === 'ArrowDown' && visibleProducts.length > 0) {
-      e.preventDefault();
-      setIsAutocompleteOpen(true);
-      setHighlightedIndex((prev) => (prev + 1) % visibleProducts.length);
-    } else if (e.key === 'ArrowUp' && visibleProducts.length > 0) {
-      e.preventDefault();
-      setIsAutocompleteOpen(true);
-      setHighlightedIndex((prev) => (prev <= 0 ? visibleProducts.length - 1 : prev - 1));
-    } else if (e.key === 'Enter') {
-      if (isAutocompleteOpen && highlightedIndex >= 0 && visibleProducts[highlightedIndex]) {
-        e.preventDefault();
-        handleSelectSuggestion(visibleProducts[highlightedIndex]);
-      } else {
-        setIsAutocompleteOpen(false);
-      }
-    }
   };
 
   return (
     <div className="flex flex-col w-full pt-4 pb-16">
-      {/* Search Field with Smart Autocomplete */}
-      <div ref={searchContainerRef} className="relative w-full mb-6 z-30">
-        <div className="relative flex items-center w-full h-12 bg-white rounded-full border border-[#EADFD0] shadow-[0_4px_20px_-2px_rgba(139,94,60,0.06)] px-4 focus-within:border-[#1F3D2B] focus-within:ring-1 focus-within:ring-[#1F3D2B]">
-          <Search className="w-5 h-5 text-[#8B5E3C] mr-2.5 shrink-0" />
-          <input
-            type="text"
-            enterKeyHint="search"
-            value={searchInput}
-            onFocus={() => {
-              if (searchInput.trim()) setIsAutocompleteOpen(true);
-            }}
-            onChange={(e) => {
-              setSearchInput(e.target.value);
-              setHighlightedIndex(-1);
-              setIsAutocompleteOpen(Boolean(e.target.value.trim()));
-            }}
-            onKeyDown={handleSearchKeyDown}
-            placeholder="Search products (e.g. cashews, cranberries, dates)..."
-            aria-autocomplete="list"
-            className="w-full bg-transparent border-0 outline-none text-base sm:text-sm text-[#1F3D2B] placeholder:text-[#6B6B6B]/70 pr-8"
-          />
-          {searchInput && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearchInput('');
-                setIsAutocompleteOpen(false);
-                setHighlightedIndex(-1);
-              }}
-              aria-label="Clear search"
-              className="absolute right-3 w-6 h-6 rounded-full bg-[#f0eded] text-[#6B6B6B] hover:text-[#1F3D2B] flex items-center justify-center transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {isAutocompleteOpen && searchInput.trim() && (
-          <div className="absolute left-0 right-0 top-full">
-            <SearchSuggestionsDropdown
-              query={searchInput}
-              searchResult={smartSearchResult}
-              onSelectProduct={handleSelectSuggestion}
-              onViewAll={() => setIsAutocompleteOpen(false)}
-              onQuickTerm={(term) => {
-                setSearchInput(term);
-                setIsAutocompleteOpen(false);
-              }}
-              highlightedIndex={highlightedIndex}
-              onHoverIndex={setHighlightedIndex}
-              maxItems={6}
-            />
-          </div>
-        )}
-      </div>
 
       {/* Editorial Section Header */}
       <div className="flex flex-col mb-5">
@@ -284,6 +151,16 @@ export const Shop: React.FC = () => {
           <span className="font-sans text-sm font-semibold text-[#1F3D2B] tabular-nums">
             {filteredProducts.length} {filteredProducts.length === 1 ? 'product' : 'products'}
           </span>
+          {activeQuery.trim() && (
+            <button
+              type="button"
+              onClick={() => updateParam('q', null)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#EADFD0] text-[11px] font-medium text-[#1F3D2B] hover:border-[#1F3D2B]/50 cursor-pointer"
+            >
+              <span>&ldquo;{activeQuery.trim()}&rdquo;</span>
+              <X className="w-3 h-3 text-[#6B6B6B]" />
+            </button>
+          )}
           {activeQuery.trim() && smartSearchResult.didYouMean && filteredProducts.length > 0 && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FBF7F0] border border-[#EADFD0] text-[11px] font-medium text-[#8B5E3C]">
               <Sparkles className="w-3 h-3 text-[#B5741E]" />
@@ -460,7 +337,7 @@ export const Shop: React.FC = () => {
                     <button
                       key={term}
                       type="button"
-                      onClick={() => setSearchInput(term)}
+                      onClick={() => updateParam('q', term)}
                       className="px-3.5 py-1.5 rounded-full bg-[#f6f3f2] hover:bg-[#EADFD0] text-xs font-medium text-[#1F3D2B] transition-colors"
                     >
                       {term}
