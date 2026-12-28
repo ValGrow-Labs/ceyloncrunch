@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  Compass,
   Plus,
   Trash2,
   Edit2,
@@ -8,40 +7,22 @@ import {
   ArrowDown,
   Save,
   RotateCcw,
-  ExternalLink,
-  Check,
   X,
 } from 'lucide-react';
-
-interface NavLinkItem {
-  id: string;
-  label: string;
-  href: string;
-}
-
-const DEFAULT_NAV: NavLinkItem[] = [
-  { id: 'nav-1', label: 'Home', href: '/' },
-  { id: 'nav-2', label: 'Shop All Products', href: '/shop' },
-  { id: 'nav-3', label: 'Our Story', href: '/our-story' },
-  { id: 'nav-4', label: 'Ethical Sourcing', href: '/sourcing' },
-  { id: 'nav-5', label: 'Quality Promise', href: '/quality-promise' },
-  { id: 'nav-6', label: 'Corporate Gifting', href: '/corporate' },
-  { id: 'nav-7', label: 'Track Order', href: '/track' },
-  { id: 'nav-8', label: 'Contact', href: '/contact' },
-];
+import { useStore } from '../../lib/store';
+import { NavLinkItem } from '../../lib/storefrontConfig';
 
 interface NavigationTabProps {
   showToast: (msg: string) => void;
 }
 
 export const NavigationTab: React.FC<NavigationTabProps> = ({ showToast }) => {
-  const [links, setLinks] = useState<NavLinkItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('ceylon_crunch_nav_links');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_NAV;
-  });
+  const { storefrontConfig, updateStorefrontConfig, resetStorefrontConfigSection } = useStore();
+  const [links, setLinks] = useState<NavLinkItem[]>(storefrontConfig.navigation);
+
+  useEffect(() => {
+    setLinks(storefrontConfig.navigation);
+  }, [storefrontConfig.navigation]);
 
   const [isEditingModalOpen, setIsEditingModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<NavLinkItem | null>(null);
@@ -73,7 +54,7 @@ export const NavigationTab: React.FC<NavigationTabProps> = ({ showToast }) => {
       setLinks((prev) =>
         prev.map((l) => (l.id === editingItem.id ? { ...l, label: label.trim(), href: href.trim() } : l))
       );
-      showToast(`Updated menu link "${label}"`);
+      showToast(`Updated menu link "${label}" (click Save Menu to publish)`);
     } else {
       const newItem: NavLinkItem = {
         id: `nav-${Date.now()}`,
@@ -81,7 +62,7 @@ export const NavigationTab: React.FC<NavigationTabProps> = ({ showToast }) => {
         href: href.trim(),
       };
       setLinks((prev) => [...prev, newItem]);
-      showToast(`Added menu link "${label}"`);
+      showToast(`Added menu link "${label}" (click Save Menu to publish)`);
     }
 
     setIsEditingModalOpen(false);
@@ -89,7 +70,7 @@ export const NavigationTab: React.FC<NavigationTabProps> = ({ showToast }) => {
 
   const handleDelete = (id: string) => {
     setLinks((prev) => prev.filter((l) => l.id !== id));
-    showToast('Removed navigation link');
+    showToast('Removed navigation link (click Save Menu to publish)');
   };
 
   const handleMove = (index: number, direction: 'up' | 'down') => {
@@ -105,19 +86,22 @@ export const NavigationTab: React.FC<NavigationTabProps> = ({ showToast }) => {
     });
   };
 
-  const handleSave = () => {
-    try {
-      localStorage.setItem('ceylon_crunch_nav_links', JSON.stringify(links));
-    } catch {}
-    showToast('Navigation menu configuration saved!');
+  const handleSave = async () => {
+    const res = await updateStorefrontConfig({ navigation: links });
+    if (res.success) {
+      showToast('Navigation menu saved and updated live on storefront!');
+    } else {
+      showToast(`Saved locally (${res.error || 'offline notice'}).`);
+    }
   };
 
-  const handleReset = () => {
-    setLinks(DEFAULT_NAV);
-    try {
-      localStorage.removeItem('ceylon_crunch_nav_links');
-    } catch {}
-    showToast('Reset navigation menu to defaults.');
+  const handleReset = async () => {
+    const res = await resetStorefrontConfigSection('navigation');
+    if (res.success) {
+      showToast('Reset navigation menu to defaults.');
+    } else {
+      showToast(`Reset locally (${res.error || 'offline notice'}).`);
+    }
   };
 
   return (

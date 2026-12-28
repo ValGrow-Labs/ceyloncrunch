@@ -82,6 +82,7 @@ export interface Product {
   subtitle: string;
   category: ProductCategory;
   badge?: string;
+  badgeColor?: string;
   origin: string;
   roastStyle?: string;
   rating: number;
@@ -1136,4 +1137,34 @@ export function getLowestPrice(product: Product): {
 // Format Sri Lankan Rupee
 export function formatRs(amount: number): string {
   return 'Rs. ' + amount.toLocaleString('en-US');
+}
+
+/**
+ * Resolve Tailwind CSS classes for product badge pills based on explicit admin badgeColor or badge text fallback.
+ */
+export function getProductBadgeColorClass(
+  badge?: string,
+  badgeColor?: string,
+  inStock = true
+): string {
+  if (!inStock) return 'bg-[#e4e2e1] text-[#424843]';
+  const normalizedColor = (badgeColor || '').toLowerCase();
+  if (normalizedColor.includes('green')) {
+    return 'bg-[#c8ebd1] text-[#022111] border border-[#a3d9b3]';
+  }
+  if (normalizedColor.includes('gold')) {
+    return 'bg-[#ffdeaa] text-[#271900] border border-[#f0c782]';
+  }
+  if (normalizedColor.includes('amber')) {
+    return 'bg-[#ffdcc5] text-[#301400] border border-[#f3be9c]';
+  }
+  if (normalizedColor.includes('red')) {
+    return 'bg-[#ffdad6] text-[#93000a] border border-[#f5b7b1]';
+  }
+
+  if (badge === 'Best Seller') return 'bg-[#ffdeaa] text-[#271900]';
+  if (badge === 'Harvest Fresh') return 'bg-[#c8ebd1] text-[#022111]';
+  if (badge === 'Signature') return 'bg-[#ffdcc5] text-[#301400]';
+  if (badge === 'Low Stock') return 'bg-[#ffdad6] text-[#93000a]';
+  return 'bg-[#FBF7F0] text-[#1F3D2B] border border-[#EADFD0]';
 }

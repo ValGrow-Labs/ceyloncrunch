@@ -1,53 +1,26 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  Sparkles,
   Upload,
-  Image as ImageIcon,
   Save,
   RotateCcw,
-  ExternalLink,
   Eye,
-  Check,
   Loader2,
 } from 'lucide-react';
 import { adminUploadBannerImage, fileToOptimizedDataUrl } from '../../lib/supabase';
-
-interface HeroConfig {
-  eyebrow: string;
-  headline: string;
-  headlineItalic: string;
-  subtext: string;
-  primaryCta: string;
-  primaryCtaLink: string;
-  secondaryCta: string;
-  secondaryCtaLink: string;
-  bgImage: string;
-}
-
-const DEFAULT_HERO: HeroConfig = {
-  eyebrow: 'Ceylon Crunch — Established 2026',
-  headline: 'In a world that rushes,',
-  headlineItalic: 'we take it slow.',
-  subtext: 'Sourced from authentic growers. Honest food for moments that matter.',
-  primaryCta: 'Shop the Collection',
-  primaryCtaLink: '/shop',
-  secondaryCta: 'Our Story',
-  secondaryCtaLink: '/our-story',
-  bgImage: 'https://images.unsplash.com/photo-1549488344-1f9b8d2bd1f3?auto=format&fit=crop&w=1600&q=80',
-};
+import { useStore } from '../../lib/store';
+import { HeroConfig } from '../../lib/storefrontConfig';
 
 interface HeroSectionTabProps {
   showToast: (msg: string) => void;
 }
 
 export const HeroSectionTab: React.FC<HeroSectionTabProps> = ({ showToast }) => {
-  const [config, setConfig] = useState<HeroConfig>(() => {
-    try {
-      const saved = localStorage.getItem('ceylon_crunch_hero_config');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_HERO;
-  });
+  const { storefrontConfig, updateStorefrontConfig, resetStorefrontConfigSection } = useStore();
+  const [config, setConfig] = useState<HeroConfig>(storefrontConfig.hero);
+
+  useEffect(() => {
+    setConfig(storefrontConfig.hero);
+  }, [storefrontConfig.hero]);
 
   const [isUploading, setIsUploading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -76,23 +49,24 @@ export const HeroSectionTab: React.FC<HeroSectionTabProps> = ({ showToast }) => 
     }
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    try {
-      localStorage.setItem('ceylon_crunch_hero_config', JSON.stringify(config));
-    } catch {}
-    setTimeout(() => {
-      setIsSaving(false);
-      showToast('Hero section changes saved and published to storefront!');
-    }, 400);
+    const res = await updateStorefrontConfig({ hero: config });
+    setIsSaving(false);
+    if (res.success) {
+      showToast('Hero section saved and published live to storefront!');
+    } else {
+      showToast(`Saved locally (${res.error || 'offline sync notice'}).`);
+    }
   };
 
-  const handleReset = () => {
-    setConfig(DEFAULT_HERO);
-    try {
-      localStorage.removeItem('ceylon_crunch_hero_config');
-    } catch {}
-    showToast('Reset hero settings to brand defaults.');
+  const handleReset = async () => {
+    const res = await resetStorefrontConfigSection('hero');
+    if (res.success) {
+      showToast('Reset hero settings to brand defaults.');
+    } else {
+      showToast(`Reset locally (${res.error || 'offline notice'}).`);
+    }
   };
 
   return (

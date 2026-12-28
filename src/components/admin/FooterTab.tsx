@@ -1,6 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  PanelBottom,
   Save,
   RotateCcw,
   Mail,
@@ -9,65 +8,41 @@ import {
   MessageCircle,
   Share2,
 } from 'lucide-react';
-
-interface FooterConfig {
-  tagline: string;
-  subTagline: string;
-  contactEmail: string;
-  contactPhone: string;
-  whatsapp: string;
-  address: string;
-  copyright: string;
-  instagramUrl: string;
-  facebookUrl: string;
-  tiktokUrl: string;
-}
-
-const DEFAULT_FOOTER: FooterConfig = {
-  tagline: 'Healthy Crunch for Every Home. Sourced from authentic Sri Lankan growers.',
-  subTagline: 'From the land. Handled with care. Shared with intention.',
-  contactEmail: 'ceyloncrunch26@gmail.com',
-  contactPhone: '+94 77 944 3867',
-  whatsapp: '+94779443867',
-  address: 'Colombo, Sri Lanka',
-  copyright: '© 2026 Ceylon Crunch (Pvt) Ltd. All rights reserved.',
-  instagramUrl: 'https://instagram.com/ceyloncrunch',
-  facebookUrl: 'https://facebook.com/ceyloncrunch',
-  tiktokUrl: 'https://tiktok.com/@ceylon.crunch',
-};
+import { useStore } from '../../lib/store';
+import { FooterConfig } from '../../lib/storefrontConfig';
 
 interface FooterTabProps {
   showToast: (msg: string) => void;
 }
 
 export const FooterTab: React.FC<FooterTabProps> = ({ showToast }) => {
-  const [config, setConfig] = useState<FooterConfig>(() => {
-    try {
-      const saved = localStorage.getItem('ceylon_crunch_footer_config');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_FOOTER;
-  });
+  const { storefrontConfig, updateStorefrontConfig, resetStorefrontConfigSection } = useStore();
+  const [config, setConfig] = useState<FooterConfig>(storefrontConfig.footer);
+
+  useEffect(() => {
+    setConfig(storefrontConfig.footer);
+  }, [storefrontConfig.footer]);
 
   const [isSaving, setIsSaving] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    try {
-      localStorage.setItem('ceylon_crunch_footer_config', JSON.stringify(config));
-    } catch {}
-    setTimeout(() => {
-      setIsSaving(false);
-      showToast('Footer configuration saved and updated on live store!');
-    }, 400);
+    const res = await updateStorefrontConfig({ footer: config });
+    setIsSaving(false);
+    if (res.success) {
+      showToast('Footer configuration saved and updated live on store!');
+    } else {
+      showToast(`Saved locally (${res.error || 'offline sync notice'}).`);
+    }
   };
 
-  const handleReset = () => {
-    setConfig(DEFAULT_FOOTER);
-    try {
-      localStorage.removeItem('ceylon_crunch_footer_config');
-    } catch {}
-    showToast('Reset footer settings to defaults.');
+  const handleReset = async () => {
+    const res = await resetStorefrontConfigSection('footer');
+    if (res.success) {
+      showToast('Reset footer settings to defaults.');
+    } else {
+      showToast(`Reset locally (${res.error || 'offline notice'}).`);
+    }
   };
 
   return (

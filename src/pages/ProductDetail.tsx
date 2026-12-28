@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { formatRs, Product, sortVariantsByWeight } from '../data/products';
+import { formatRs, Product, sortVariantsByWeight, getProductBadgeColorClass } from '../data/products';
 import { ProductCard } from '../components/product/ProductCard';
 import {
   ArrowLeft,
@@ -232,7 +232,13 @@ export const ProductDetail: React.FC = () => {
                 <span>{product.origin.split(',')[0]}</span>
               </span>
               {product.badge && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[#1F3D2B] text-[#c8ebd1] font-sans text-[10px] tracking-wider uppercase font-bold w-fit shadow-xs">
+                <span
+                  className={`px-2.5 py-0.5 rounded-full font-sans text-[10px] tracking-wider uppercase font-bold w-fit shadow-xs ${getProductBadgeColorClass(
+                    product.badge,
+                    product.badgeColor,
+                    true
+                  )}`}
+                >
                   {product.badge}
                 </span>
               )}
@@ -299,7 +305,7 @@ export const ProductDetail: React.FC = () => {
               className="flex items-center gap-1 bg-[#f6f3f2] px-2.5 py-0.5 rounded-full border border-[#EADFD0] text-xs font-semibold text-[#1F3D2B] hover:bg-[#EADFD0]/60 transition-colors"
             >
               <Star className="w-3.5 h-3.5 fill-[#D9A441] text-[#D9A441]" />
-              <span>{product.rating}</span>
+              <span>{Number(product.rating || 0).toFixed(1)}</span>
               <span className="text-[#6B6B6B] font-normal">({product.reviewCount})</span>
             </a>
           </div>

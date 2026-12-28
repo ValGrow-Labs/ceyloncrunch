@@ -1,78 +1,18 @@
-import React, { useState } from 'react';
-import {
-  Banknote,
-  Building2,
-  CreditCard,
-  Check,
-} from 'lucide-react';
-
-interface PaymentSettings {
-  cod: {
-    enabled: boolean;
-    label: string;
-    description: string;
-    extra_fee: number | string;
-  };
-  bank_transfer: {
-    enabled: boolean;
-    label: string;
-    description: string;
-    bank_name: string;
-    account_name: string;
-    account_number: string;
-    branch: string;
-    instructions: string;
-  };
-  payhere: {
-    enabled: boolean;
-    label: string;
-    description: string;
-    merchant_id: string;
-    secret: string;
-    sandbox: boolean;
-  };
-}
-
-const DEFAULT_PAYMENT_SETTINGS: PaymentSettings = {
-  cod: {
-    enabled: true,
-    label: 'Cash on Delivery',
-    description: 'Pay cash when your order arrives',
-    extra_fee: 0,
-  },
-  bank_transfer: {
-    enabled: true,
-    label: 'Bank Transfer',
-    description: 'Transfer to our bank account and upload the slip',
-    bank_name: 'Bank of Ceylon',
-    account_name: 'Ceylon Crunch (Pvt) Ltd',
-    account_number: '0000000000',
-    branch: 'Colombo',
-    instructions:
-      'Please transfer the exact order amount and WhatsApp the slip to +94 XX XXX XXXX. Orders are processed after payment confirmation.',
-  },
-  payhere: {
-    enabled: true,
-    label: 'Pay Online',
-    description: 'Credit/Debit card, Internet Banking via PayHere',
-    merchant_id: '',
-    secret: '',
-    sandbox: true,
-  },
-};
+import React, { useState, useEffect } from 'react';
+import { useStore } from '../../lib/store';
+import { PaymentSettings } from '../../lib/storefrontConfig';
 
 interface PaymentsTabProps {
   showToast: (msg: string) => void;
 }
 
 export const PaymentsTab: React.FC<PaymentsTabProps> = ({ showToast }) => {
-  const [settings, setSettings] = useState<PaymentSettings>(() => {
-    try {
-      const saved = localStorage.getItem('ceylon_crunch_payment_settings');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_PAYMENT_SETTINGS;
-  });
+  const { storefrontConfig, updateStorefrontConfig } = useStore();
+  const [settings, setSettings] = useState<PaymentSettings>(storefrontConfig.payments);
+
+  useEffect(() => {
+    setSettings(storefrontConfig.payments);
+  }, [storefrontConfig.payments]);
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -80,25 +20,14 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({ showToast }) => {
     e.preventDefault();
     setIsSaving(true);
 
-    try {
-      localStorage.setItem('ceylon_crunch_payment_settings', JSON.stringify(settings));
-    } catch {}
+    const res = await updateStorefrontConfig({ payments: settings });
 
-    // Also attempt backend settings route if available
-    try {
-      await fetch('/api/settings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: 'payments', value: settings }),
-      });
-    } catch {
-      // Fallback
+    setIsSaving(false);
+    if (res.success) {
+      showToast('Payment methods saved and updated live on checkout!');
+    } else {
+      showToast(`Saved locally (${res.error || 'offline sync notice'}).`);
     }
-
-    setTimeout(() => {
-      setIsSaving(false);
-      showToast('Payment methods saved successfully!');
-    }, 400);
   };
 
   return (

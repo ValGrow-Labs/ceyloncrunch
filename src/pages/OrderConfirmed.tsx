@@ -19,7 +19,8 @@ import {
 
 export const OrderConfirmed: React.FC = () => {
   const { orderNumber } = useParams<{ orderNumber: string }>();
-  const { orders, uploadOrderSlip, showToast } = useStore();
+  const { orders, uploadOrderSlip, showToast, storefrontConfig } = useStore();
+  const bankConfig = storefrontConfig.payments.bank_transfer;
 
   const order = orders.find((o) => o.id === orderNumber);
 
@@ -168,29 +169,32 @@ export const OrderConfirmed: React.FC = () => {
             </span>
           </div>
 
-          <div className="bg-[#f6f3f2] p-3.5 rounded-xl border border-[#EADFD0] text-xs text-[#424843] leading-snug">
-            Kindly deposit <strong className="text-[#1F3D2B] font-bold">{formatRs(order.total)}</strong> within 12 hours and upload your transfer slip below to confirm roastery dispatch.
+          <div className="bg-[#f6f3f2] p-3.5 rounded-xl border border-[#EADFD0] text-xs text-[#424843] leading-snug space-y-1">
+            <p>
+              Amount Due: <strong className="text-[#1F3D2B] font-bold">{formatRs(order.total)}</strong>
+            </p>
+            <p>{bankConfig.instructions}</p>
           </div>
 
           {/* Credentials Grid */}
           <div className="grid grid-cols-1 gap-1 text-xs text-[#2B2B2B] divide-y divide-[#EADFD0]/60">
             <div className="flex justify-between items-center py-2">
               <span className="text-[#6B6B6B]">Bank</span>
-              <span className="font-semibold text-[#1F3D2B]">Commercial Bank / Sampath Bank</span>
+              <span className="font-semibold text-[#1F3D2B]">{bankConfig.bank_name}</span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-[#6B6B6B]">Account Name</span>
-              <span className="font-semibold text-[#1F3D2B]">Ceylon Crunch (Pvt) Ltd</span>
+              <span className="font-semibold text-[#1F3D2B]">{bankConfig.account_name}</span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-[#6B6B6B]">Account Number</span>
               <div className="flex items-center gap-1.5">
                 <span className="font-sans font-bold text-[#1F3D2B] text-sm tabular-nums">
-                  1000 2489 8210
+                  {bankConfig.account_number}
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleCopyAccount('100024898210')}
+                  onClick={() => handleCopyAccount((bankConfig.account_number || '').replace(/\s+/g, ''))}
                   aria-label="Copy account number"
                   className="p-1 text-[#8B5E3C] hover:text-[#1F3D2B]"
                 >
@@ -200,7 +204,7 @@ export const OrderConfirmed: React.FC = () => {
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-[#6B6B6B]">Branch</span>
-              <span className="font-semibold text-[#1F3D2B]">Kollupitiya (Colombo 03)</span>
+              <span className="font-semibold text-[#1F3D2B]">{bankConfig.branch}</span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-[#6B6B6B]">Transfer Reference</span>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Product, getLowestPrice, formatRs, CATEGORIES } from '../../data/products';
+import { Product, getLowestPrice, formatRs, CATEGORIES, getProductBadgeColorClass } from '../../data/products';
 import { useStore } from '../../lib/store';
 import { Plus, Check, Lock, Star } from 'lucide-react';
 
@@ -32,14 +32,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, compact = fal
     }
   };
 
-  const badgeColorClass = (() => {
-    if (!inStock) return 'bg-[#e4e2e1] text-[#424843]';
-    if (product.badge === 'Best Seller') return 'bg-[#ffdeaa] text-[#271900]';
-    if (product.badge === 'Harvest Fresh') return 'bg-[#c8ebd1] text-[#022111]';
-    if (product.badge === 'Signature') return 'bg-[#ffdcc5] text-[#301400]';
-    if (product.badge === 'Low Stock') return 'bg-[#ffdad6] text-[#93000a]';
-    return 'bg-[#FBF7F0] text-[#1F3D2B] border border-[#EADFD0]';
-  })();
+  const badgeColorClass = getProductBadgeColorClass(product.badge, product.badgeColor, inStock);
 
   return (
     <motion.article

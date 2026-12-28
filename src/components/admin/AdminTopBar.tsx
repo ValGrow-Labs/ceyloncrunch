@@ -35,14 +35,6 @@ const TAB_TITLES: Record<AdminTab, { title: string; subtitle: string }> = {
     title: 'Inventory & Stock Control',
     subtitle: 'Monitor variant stock levels, prevent depletion, and adjust counts',
   },
-  team: {
-    title: 'Team & Access Roles',
-    subtitle: 'Manage store administrators, managers, and access permissions',
-  },
-  newsletter: {
-    title: 'Newsletter Subscribers',
-    subtitle: 'Engage mailing list patrons and export subscriber records to CSV',
-  },
   hero: {
     title: 'Hero Section Editor',
     subtitle: 'Customize main landing headline, photography, and primary action',

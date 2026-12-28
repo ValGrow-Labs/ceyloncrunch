@@ -1,8 +1,10 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
+import { useStore } from '../../lib/store';
 
 export const WhatsAppButton: React.FC = () => {
   const location = useLocation();
+  const { storefrontConfig } = useStore();
 
   // Hidden on checkout flow to prevent covering payment/order action buttons
   if (location.pathname.startsWith('/checkout') || location.pathname.includes('/confirmed')) {
@@ -12,8 +14,11 @@ export const WhatsAppButton: React.FC = () => {
   // On mobile product details, hide floating button to avoid covering the bottom action bar
   const isProductPage = location.pathname.startsWith('/product/');
 
+  const whatsappDigits =
+    (storefrontConfig.footer.whatsapp || '94779443867').replace(/\D/g, '') || '94779443867';
+
   const whatsappUrl =
-    'https://wa.me/94779443867?text=' +
+    `https://wa.me/${whatsappDigits}?text=` +
     encodeURIComponent(
       'Hello, I would like to inquire about your handcrafted provisions. Please tell me about your products.'
     );

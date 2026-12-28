@@ -58,6 +58,7 @@ export interface DbProduct {
   subtitle?: string | null;
   category: string;
   badge?: string | null;
+  badge_color?: string | null;
   origin: string;
   roast_style?: string | null;
   rating: number;
@@ -251,6 +252,9 @@ export interface DbSiteSettings {
   instagram_url: string;
   facebook_url: string;
   tiktok_url: string;
+  payhere_merchant_id?: string | null;
+  payhere_merchant_secret?: string | null;
+  storefront_content?: any;
   updated_at?: string;
 }
 
@@ -995,10 +999,23 @@ export async function adminUpdateSiteSettings(
 ): Promise<{ success: boolean; error?: string }> {
   if (!supabase) return { success: false, error: 'Database is not connected.' };
   try {
-    const { error } = await supabase
+    const payload: Record<string, any> = {
+      ...settings,
+      updated_at: new Date().toISOString(),
+    };
+
+    let { error } = await supabase
       .from('site_settings')
-      .update({ ...settings, updated_at: new Date().toISOString() })
+      .update(payload)
       .eq('id', 'default');
+
+    if (error && error.message && error.message.includes('storefront_content')) {
+      const { storefront_content: _omitted, ...fallbackPayload } = payload;
+      ({ error } = await supabase
+        .from('site_settings')
+        .update(fallbackPayload)
+        .eq('id', 'default'));
+    }
 
     if (error) return { success: false, error: error.message };
     return { success: true };
@@ -1114,6 +1131,37 @@ async function ensureCategoryExists(categoryId: string): Promise<void> {
   }
 }
 
+const BADGE_COLORS_STORAGE_KEY = 'ceylon_crunch_product_badge_colors';
+
+export function saveBadgeColorLocally(keys: Array<string | undefined | null>, badgeColor?: string | null): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const raw = localStorage.getItem(BADGE_COLORS_STORAGE_KEY);
+    const map: Record<string, string> = raw ? JSON.parse(raw) : {};
+    for (const k of keys) {
+      if (!k) continue;
+      if (badgeColor) {
+        map[k] = badgeColor;
+      } else {
+        delete map[k];
+      }
+    }
+    localStorage.setItem(BADGE_COLORS_STORAGE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+export function getSavedBadgeColor(productId?: string, slug?: string): string | undefined {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return undefined;
+    const raw = localStorage.getItem(BADGE_COLORS_STORAGE_KEY);
+    if (!raw) return undefined;
+    const map: Record<string, string> = JSON.parse(raw);
+    if (productId && map[productId]) return map[productId];
+    if (slug && map[slug]) return map[slug];
+  } catch {}
+  return undefined;
+}
+
 /**
  * Admin: Create a new product with default variant in Supabase
  */
@@ -1122,6 +1170,9 @@ export async function adminCreateProduct(payload: {
   subtitle?: string;
   category: string;
   badge?: string;
+  badge_color?: string;
+  rating?: number;
+  review_count?: number;
   origin?: string;
   roast_style?: string;
   images: string[];
@@ -1151,36 +1202,59 @@ export async function adminCreateProduct(payload: {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') + '-' + Math.floor(100 + Math.random() * 900);
 
-    const { data: insertedProduct, error: prodErr } = await supabase
+    const safeRating =
+      payload.rating !== undefined && !isNaN(Number(payload.rating))
+        ? Math.min(5, Math.max(0, Number(payload.rating)))
+        : 5.0;
+    const safeReviewCount =
+      payload.review_count !== undefined && !isNaN(Number(payload.review_count))
+        ? Math.max(0, Math.round(Number(payload.review_count)))
+        : 0;
+
+    const insertRow: Record<string, any> = {
+      slug,
+      name: payload.name.trim(),
+      subtitle: payload.subtitle?.trim() || null,
+      category: payload.category,
+      badge: payload.badge?.trim() || null,
+      ...(payload.badge_color ? { badge_color: payload.badge_color } : {}),
+      origin: payload.origin?.trim() || 'Ceylon, Sri Lanka',
+      roast_style: payload.roast_style?.trim() || 'Artisan Roasted',
+      rating: safeRating,
+      review_count: safeReviewCount,
+      images: payload.images && payload.images.length > 0
+        ? payload.images.filter((img) => img && img.trim() && img !== '/img/product-1.jpg' && !img.includes('photo-1549488344'))
+        : [],
+      description: payload.description.trim(),
+      extended_about: [],
+      ingredients: payload.ingredients?.trim() || '100% pure artisan harvested',
+      storage: payload.storage?.trim() || 'Store in a cool, dry place away from direct sunlight.',
+      shelf_life: payload.shelf_life?.trim() || '6 months from seal date',
+      allergen_notice: payload.allergen_notice?.trim() || null,
+      is_featured: payload.is_featured || false,
+    };
+
+    let { data: insertedProduct, error: prodErr } = await supabase
       .from('products')
-      .insert([
-        {
-          slug,
-          name: payload.name.trim(),
-          subtitle: payload.subtitle?.trim() || null,
-          category: payload.category,
-          badge: payload.badge?.trim() || null,
-          origin: payload.origin?.trim() || 'Ceylon, Sri Lanka',
-          roast_style: payload.roast_style?.trim() || 'Artisan Roasted',
-          rating: 5.0,
-          review_count: 0,
-          images: payload.images && payload.images.length > 0
-            ? payload.images.filter((img) => img && img.trim() && img !== '/img/product-1.jpg' && !img.includes('photo-1549488344'))
-            : [],
-          description: payload.description.trim(),
-          extended_about: [],
-          ingredients: payload.ingredients?.trim() || '100% pure artisan harvested',
-          storage: payload.storage?.trim() || 'Store in a cool, dry place away from direct sunlight.',
-          shelf_life: payload.shelf_life?.trim() || '6 months from seal date',
-          allergen_notice: payload.allergen_notice?.trim() || null,
-          is_featured: payload.is_featured || false,
-        },
-      ])
+      .insert([insertRow])
       .select('*')
       .single();
 
+    if (prodErr && prodErr.message && prodErr.message.includes('badge_color')) {
+      const { badge_color: _omitted, ...fallbackRow } = insertRow;
+      ({ data: insertedProduct, error: prodErr } = await supabase
+        .from('products')
+        .insert([fallbackRow])
+        .select('*')
+        .single());
+    }
+
     if (prodErr || !insertedProduct) {
       return { success: false, error: prodErr?.message || 'Failed to insert product.' };
+    }
+
+    if (payload.badge_color) {
+      saveBadgeColorLocally([insertedProduct.id, insertedProduct.slug], payload.badge_color);
     }
 
     // Insert variants
@@ -1254,6 +1328,9 @@ export async function adminUpdateProductDetails(
     subtitle?: string;
     category?: string;
     badge?: string;
+    badge_color?: string | null;
+    rating?: number;
+    review_count?: number;
     origin?: string;
     roast_style?: string;
     description?: string;
@@ -1266,9 +1343,16 @@ export async function adminUpdateProductDetails(
 ): Promise<{ success: boolean; error?: string }> {
   if (!supabase) return { success: false, error: 'Database is not connected.' };
   try {
+    if (updates.badge_color !== undefined) {
+      saveBadgeColorLocally([productId, slug], updates.badge_color);
+    }
+
     const targetUuid = await resolveProductUuid(productId, slug);
     if (!targetUuid) {
       return { success: true };
+    }
+    if (updates.badge_color !== undefined) {
+      saveBadgeColorLocally([targetUuid, productId, slug], updates.badge_color);
     }
 
     const payload: Record<string, any> = {
@@ -1281,6 +1365,13 @@ export async function adminUpdateProductDetails(
       payload.category = updates.category;
     }
     if (updates.badge !== undefined) payload.badge = updates.badge.trim() || null;
+    if (updates.badge_color !== undefined) payload.badge_color = updates.badge_color || null;
+    if (updates.rating !== undefined && !isNaN(Number(updates.rating))) {
+      payload.rating = Math.min(5, Math.max(0, Number(updates.rating)));
+    }
+    if (updates.review_count !== undefined && !isNaN(Number(updates.review_count))) {
+      payload.review_count = Math.max(0, Math.round(Number(updates.review_count)));
+    }
     if (updates.origin !== undefined) payload.origin = updates.origin.trim();
     if (updates.roast_style !== undefined) payload.roast_style = updates.roast_style.trim() || null;
     if (updates.description !== undefined) payload.description = updates.description.trim();
@@ -1293,10 +1384,18 @@ export async function adminUpdateProductDetails(
     }
     if (updates.is_active !== undefined) payload.is_active = updates.is_active;
 
-    const { error } = await supabase
+    let { error } = await supabase
       .from('products')
       .update(payload)
       .eq('id', targetUuid);
+
+    if (error && error.message && error.message.includes('badge_color')) {
+      const { badge_color: _omitted, ...fallbackPayload } = payload;
+      ({ error } = await supabase
+        .from('products')
+        .update(fallbackPayload)
+        .eq('id', targetUuid));
+    }
 
     if (error) {
       return { success: false, error: error.message };

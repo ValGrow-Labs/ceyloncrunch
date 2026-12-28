@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore, normalizePhone, PaymentMethod } from '../lib/store';
 import { formatRs } from '../data/products';
@@ -56,6 +56,7 @@ export const Checkout: React.FC = () => {
     showToast,
     patronProfile,
     savedAddresses,
+    storefrontConfig,
   } = useStore();
 
   // Redirect to cart if empty
@@ -80,6 +81,28 @@ export const Checkout: React.FC = () => {
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode || '');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [orderNotes, setOrderNotes] = useState(giftNote || '');
+
+  const paymentSettings = storefrontConfig.payments;
+  const enabledMethods: PaymentMethod[] = [];
+  if (paymentSettings.cod.enabled) enabledMethods.push('cod');
+  if (paymentSettings.bank_transfer.enabled) enabledMethods.push('bank');
+  if (paymentSettings.payhere.enabled) enabledMethods.push('card');
+  if (enabledMethods.length === 0) enabledMethods.push('cod');
+
+  useEffect(() => {
+    if (!enabledMethods.includes(paymentMethod)) {
+      setPaymentMethod(enabledMethods[0]);
+    }
+  }, [
+    paymentSettings.cod.enabled,
+    paymentSettings.bank_transfer.enabled,
+    paymentSettings.payhere.enabled,
+    paymentMethod,
+  ]);
+
+  const rawCodFee = Number(paymentSettings.cod.extra_fee || 0);
+  const codFee = paymentMethod === 'cod' && Number.isFinite(rawCodFee) && rawCodFee > 0 ? rawCodFee : 0;
+  const finalOrderTotal = cartTotal + codFee;
 
   // Validation errors
   const [errors, setErrors] = useState<{
@@ -161,7 +184,7 @@ export const Checkout: React.FC = () => {
         items: [...cart],
         subtotal: cartSubtotal,
         deliveryFee,
-        total: cartTotal,
+        total: finalOrderTotal,
       });
 
       setIsSubmitting(false);
@@ -277,9 +300,15 @@ export const Checkout: React.FC = () => {
                   {deliveryFee === 0 ? <span className="text-[#2E7D4F]">FREE</span> : formatRs(deliveryFee)}
                 </span>
               </div>
+              {codFee > 0 && (
+                <div className="flex justify-between">
+                  <span>Cash on Delivery Fee</span>
+                  <span className="font-semibold text-[#1F3D2B] tabular-nums">{formatRs(codFee)}</span>
+                </div>
+              )}
               <div className="flex justify-between pt-2 border-t border-[#EADFD0] text-sm font-bold text-[#1F3D2B]">
                 <span>Estimated Total</span>
-                <span className="tabular-nums">{formatRs(cartTotal)}</span>
+                <span className="tabular-nums">{formatRs(finalOrderTotal)}</span>
               </div>
             </div>
           </div>
@@ -567,108 +596,116 @@ export const Checkout: React.FC = () => {
 
           <div className="flex flex-col gap-3">
             {/* Option A: Cash on Delivery (COD) */}
-            <label
-              className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
-                paymentMethod === 'cod'
-                  ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
-                  : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                value="cod"
-                checked={paymentMethod === 'cod'}
-                onChange={() => setPaymentMethod('cod')}
-                className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
-              />
-              <div className="flex flex-col min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-sans text-sm font-bold text-[#1F3D2B]">
-                    Cash on Delivery (COD)
-                  </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1F3D2B] text-white">
-                    Most Popular
-                  </span>
-                </div>
-                <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
-                  Pay with cash or local LANKAQR upon parcel arrival. Zero processing fees.
-                </p>
-              </div>
-            </label>
-
-            {/* Option B: Direct Bank Transfer */}
-            <label
-              className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
-                paymentMethod === 'bank'
-                  ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
-                  : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                value="bank"
-                checked={paymentMethod === 'bank'}
-                onChange={() => setPaymentMethod('bank')}
-                className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
-              />
-              <div className="flex flex-col min-w-0 flex-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-sans text-sm font-bold text-[#1F3D2B]">
-                    Direct Bank Transfer
-                  </span>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e4e2e1] text-[#424843]">
-                    Manual Slip
-                  </span>
-                </div>
-                <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
-                  Commercial Bank or Sampath Bank. Account credentials and your unique Order Reference will appear immediately on the next screen with slip upload.
-                </p>
-              </div>
-            </label>
-
-            {/* Option C: PayHere Online Payment Gateway */}
-            <label
-              className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
-                paymentMethod === 'card'
-                  ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
-                  : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                value="card"
-                checked={paymentMethod === 'card'}
-                onChange={() => setPaymentMethod('card')}
-                className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
-              />
-              <div className="flex flex-col min-w-0 flex-1">
-                <div className="flex items-center justify-between flex-wrap gap-1">
-                  <span className="font-sans text-sm font-bold text-[#1F3D2B]">
-                    PayHere Online Payment Gateway
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <span className="text-[9px] px-2 py-0.5 rounded bg-[#2455C6] text-white font-bold tracking-wide">
-                      PayHere
+            {enabledMethods.includes('cod') && (
+              <label
+                className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
+                  paymentMethod === 'cod'
+                    ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
+                    : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value="cod"
+                  checked={paymentMethod === 'cod'}
+                  onChange={() => setPaymentMethod('cod')}
+                  className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
+                />
+                <div className="flex flex-col min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-sm font-bold text-[#1F3D2B]">
+                      {paymentSettings.cod.label}
                     </span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f0eded] text-[#1F3D2B] font-bold">
-                      VISA
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f0eded] text-[#1F3D2B] font-bold">
-                      MC
-                    </span>
-                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#ffdcc5] text-[#301400] font-bold">
-                      LANKAQR
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1F3D2B] text-white shrink-0">
+                      {Number(paymentSettings.cod.extra_fee || 0) > 0
+                        ? `+${formatRs(Number(paymentSettings.cod.extra_fee))} Fee`
+                        : 'Most Popular'}
                     </span>
                   </div>
+                  <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
+                    {paymentSettings.cod.description}
+                  </p>
                 </div>
-                <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
-                  Secure online payment via PayHere (Central Bank of Sri Lanka approved gateway) supporting Visa, Mastercard, Amex, LankaQR, Genie &amp; FriMi.
-                </p>
-              </div>
-            </label>
+              </label>
+            )}
+
+            {/* Option B: Direct Bank Transfer */}
+            {enabledMethods.includes('bank') && (
+              <label
+                className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
+                  paymentMethod === 'bank'
+                    ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
+                    : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value="bank"
+                  checked={paymentMethod === 'bank'}
+                  onChange={() => setPaymentMethod('bank')}
+                  className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
+                />
+                <div className="flex flex-col min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-sm font-bold text-[#1F3D2B]">
+                      {paymentSettings.bank_transfer.label}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#e4e2e1] text-[#424843] shrink-0">
+                      Manual Slip
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
+                    {paymentSettings.bank_transfer.description}
+                  </p>
+                </div>
+              </label>
+            )}
+
+            {/* Option C: PayHere Online Payment Gateway */}
+            {enabledMethods.includes('card') && (
+              <label
+                className={`flex items-start gap-3 p-4 rounded-xl cursor-pointer border transition-all ${
+                  paymentMethod === 'card'
+                    ? 'bg-[#f6f3f2] border-[#1F3D2B] shadow-[inset_0_0_0_1.5px_#1F3D2B]'
+                    : 'bg-white border-[#EADFD0] hover:bg-[#f6f3f2]/60'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  value="card"
+                  checked={paymentMethod === 'card'}
+                  onChange={() => setPaymentMethod('card')}
+                  className="mt-1 h-4 w-4 text-[#1F3D2B] accent-[#1F3D2B]"
+                />
+                <div className="flex flex-col min-w-0 flex-1">
+                  <div className="flex items-center justify-between flex-wrap gap-1">
+                    <span className="font-sans text-sm font-bold text-[#1F3D2B]">
+                      {paymentSettings.payhere.label}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <span className="text-[9px] px-2 py-0.5 rounded bg-[#2455C6] text-white font-bold tracking-wide">
+                        PayHere
+                      </span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f0eded] text-[#1F3D2B] font-bold">
+                        VISA
+                      </span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#f0eded] text-[#1F3D2B] font-bold">
+                        MC
+                      </span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#ffdcc5] text-[#301400] font-bold">
+                        LANKAQR
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-xs text-[#6B6B6B] mt-1 leading-relaxed">
+                    {paymentSettings.payhere.description}
+                  </p>
+                </div>
+              </label>
+            )}
           </div>
         </section>
 
@@ -705,7 +742,7 @@ export const Checkout: React.FC = () => {
               <div className="flex flex-col">
                 <span className="text-[11px] text-[#6B6B6B]">Total to Pay (Island Delivery included)</span>
                 <span className="font-serif text-xl sm:text-2xl font-bold text-[#1F3D2B] tabular-nums">
-                  {formatRs(cartTotal)}
+                  {formatRs(finalOrderTotal)}
                 </span>
               </div>
               <div className="flex items-center gap-1 px-3 py-1 bg-[#f6f3f2] border border-[#EADFD0] rounded-full text-xs font-semibold text-[#8B5E3C]">

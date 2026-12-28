@@ -6,8 +6,6 @@ import {
   FolderTree,
   Users,
   Boxes,
-  ShieldCheck,
-  Mail,
   Sparkles,
   LayoutTemplate,
   Compass,
@@ -27,8 +25,6 @@ export type AdminTab =
   | 'categories'
   | 'customers'
   | 'inventory'
-  | 'team'
-  | 'newsletter'
   | 'hero'
   | 'homepage'
   | 'navigation'
@@ -75,8 +71,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { id: 'categories', label: 'Categories', icon: FolderTree },
     { id: 'customers', label: 'Customers', icon: Users },
     { id: 'inventory', label: 'Inventory', icon: Boxes, badge: lowStockCount, badgeColor: 'bg-rose-500' },
-    { id: 'team', label: 'Team', icon: ShieldCheck },
-    { id: 'newsletter', label: 'Newsletter', icon: Mail },
     { id: 'hero', label: 'Hero Section', icon: Sparkles, section: 'Storefront Content' },
     { id: 'homepage', label: 'Home Page Sections', icon: LayoutTemplate },
     { id: 'navigation', label: 'Navigation', icon: Compass },

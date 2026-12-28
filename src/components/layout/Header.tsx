@@ -8,7 +8,7 @@ import { SearchSuggestionsDropdown } from '../search/SearchSuggestionsDropdown';
 import { Search, ShoppingBag, Menu, X, UserRound, ArrowRight, Phone, ChevronDown, LogIn } from 'lucide-react';
 
 export const Header: React.FC = () => {
-  const { itemCount, patronProfile, isAdmin, customerEmail, products } = useStore();
+  const { itemCount, patronProfile, isAdmin, customerEmail, products, storefrontConfig } = useStore();
   const navigate = useNavigate();
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -203,94 +203,96 @@ export const Header: React.FC = () => {
 
           {/* Desktop Navigation Links */}
           <nav className="hidden lg:flex items-center gap-7 font-sans text-sm font-medium text-[#2B2B2B]">
-            <NavLink
-              to="/"
-              className={({ isActive }) =>
-                `hover:text-[#1F3D2B] transition-colors py-1 ${isActive ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`
-              }
-            >
-              Home
-            </NavLink>
-            <div
-              className="static"
-              ref={shopMenuRef}
-              onMouseEnter={() => setIsShopMenuOpen(true)}
-              onMouseLeave={() => setIsShopMenuOpen(false)}
-            >
-              <button
-                type="button"
-                aria-expanded={isShopMenuOpen}
-                aria-controls="shop-category-menu"
-                onClick={handleShopButtonClick}
-                className={`inline-flex items-center gap-1 hover:text-[#1F3D2B] transition-colors py-1 ${isShopMenuOpen ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`}
-              >
-                <span>Shop</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isShopMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              <AnimatePresence>
-                {isShopMenuOpen && (
-                  <motion.div
-                    id="shop-category-menu"
-                    initial={{ opacity: 0, y: 8, scale: 0.99 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.99 }}
-                    transition={{ duration: 0.2, ease: 'easeOut' }}
-                    className="absolute left-4 right-4 top-full z-50 pt-2 max-w-[1240px] mx-auto pointer-events-auto"
+            {storefrontConfig.navigation.map((item) => {
+              const trimmedHref = (item.href || '/').trim() || '/';
+              if (trimmedHref === '/shop') {
+                return (
+                  <div
+                    key={item.id}
+                    className="static"
+                    ref={shopMenuRef}
+                    onMouseEnter={() => setIsShopMenuOpen(true)}
+                    onMouseLeave={() => setIsShopMenuOpen(false)}
                   >
-                    <div className="rounded-2xl border border-[#EADFD0] bg-white p-5 sm:p-6 shadow-2xl">
-                      {/* Category Headlines Only - Balanced Grid */}
-                      <div className="flex flex-wrap items-end justify-between gap-3 lg:gap-4">
-                        {[
-                          { title: 'ALL PRODUCTS', slug: 'all', href: '/shop' },
-                          { title: 'NUTS', slug: 'nuts', href: '/category/nuts' },
-                          { title: 'DRIED FRUITS', slug: 'dried-fruits', href: '/category/dried-fruits' },
-                          { title: 'DATES', slug: 'dates', href: '/category/dates' },
-                          { title: 'SEEDS', slug: 'seeds', href: '/category/seeds' },
-                          { title: 'WHOLE SPICES', slug: 'spices', href: '/category/spices' },
-                          { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products', href: '/category/gourmia-products' },
-                        ].map((cat) => (
-                          <Link
-                            key={cat.slug}
-                            to={cat.href}
-                            onClick={() => setIsShopMenuOpen(false)}
-                            className="group flex-1 min-w-[110px] flex flex-col items-center justify-end h-11 pb-2.5 border-b-2 border-[#EADFD0] hover:border-[#B5741E] transition-all"
-                          >
-                            <span className="font-sans text-[11px] xl:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors whitespace-nowrap text-center leading-none">
-                              {cat.title}
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
+                    <button
+                      type="button"
+                      aria-expanded={isShopMenuOpen}
+                      aria-controls="shop-category-menu"
+                      onClick={handleShopButtonClick}
+                      className={`inline-flex items-center gap-1 hover:text-[#1F3D2B] transition-colors py-1 ${isShopMenuOpen ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${isShopMenuOpen ? 'rotate-180' : ''}`} />
+                    </button>
+                    <AnimatePresence>
+                      {isShopMenuOpen && (
+                        <motion.div
+                          id="shop-category-menu"
+                          initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 6, scale: 0.99 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="absolute left-4 right-4 top-full z-50 pt-2 max-w-[1240px] mx-auto pointer-events-auto"
+                        >
+                          <div className="rounded-2xl border border-[#EADFD0] bg-white p-5 sm:p-6 shadow-2xl">
+                            {/* Category Headlines Only - Balanced Grid */}
+                            <div className="flex flex-wrap items-end justify-between gap-3 lg:gap-4">
+                              {[
+                                { title: 'ALL PRODUCTS', slug: 'all', href: '/shop' },
+                                { title: 'NUTS', slug: 'nuts', href: '/category/nuts' },
+                                { title: 'DRIED FRUITS', slug: 'dried-fruits', href: '/category/dried-fruits' },
+                                { title: 'DATES', slug: 'dates', href: '/category/dates' },
+                                { title: 'SEEDS', slug: 'seeds', href: '/category/seeds' },
+                                { title: 'WHOLE SPICES', slug: 'spices', href: '/category/spices' },
+                                { title: 'GOURMIA PRODUCTS', slug: 'gourmia-products', href: '/category/gourmia-products' },
+                              ].map((cat) => (
+                                <Link
+                                  key={cat.slug}
+                                  to={cat.href}
+                                  onClick={() => setIsShopMenuOpen(false)}
+                                  className="group flex-1 min-w-[110px] flex flex-col items-center justify-end h-11 pb-2.5 border-b-2 border-[#EADFD0] hover:border-[#B5741E] transition-all"
+                                >
+                                  <span className="font-sans text-[11px] xl:text-[13px] font-extrabold uppercase tracking-wider text-[#1B1B1B] group-hover:text-[#B5741E] transition-colors whitespace-nowrap text-center leading-none">
+                                    {cat.title}
+                                  </span>
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              }
 
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-            <NavLink
-              to="/gifting"
-              className={({ isActive }) =>
-                `hover:text-[#1F3D2B] transition-colors py-1 ${isActive ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`
+              if (/^https?:\/\//i.test(trimmedHref)) {
+                return (
+                  <a
+                    key={item.id}
+                    href={trimmedHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-[#1F3D2B] transition-colors py-1 text-[#6B6B6B]"
+                  >
+                    {item.label}
+                  </a>
+                );
               }
-            >
-              Gifting
-            </NavLink>
-            <NavLink
-              to="/our-story"
-              className={({ isActive }) =>
-                `hover:text-[#1F3D2B] transition-colors py-1 ${isActive ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`
-              }
-            >
-              Our Story
-            </NavLink>
-            <NavLink
-              to="/track"
-              className={({ isActive }) =>
-                `hover:text-[#1F3D2B] transition-colors py-1 ${isActive ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`
-              }
-            >
-              Track Order
-            </NavLink>
+
+              return (
+                <NavLink
+                  key={item.id}
+                  to={trimmedHref}
+                  end={trimmedHref === '/'}
+                  className={({ isActive }) =>
+                    `hover:text-[#1F3D2B] transition-colors py-1 ${isActive ? 'text-[#1F3D2B] font-semibold border-b-2 border-[#1F3D2B]' : 'text-[#6B6B6B]'}`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              );
+            })}
           </nav>
 
           {/* Right Action Icons */}
@@ -539,6 +541,43 @@ export const Header: React.FC = () => {
 
             {/* Menu Links */}
             <div className="flex flex-col py-4 space-y-6 flex-1">
+              {/* Dynamic Storefront Navigation */}
+              <div>
+                <span className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#8B5E3C] block mb-2.5">
+                  Explore
+                </span>
+                <ul className="space-y-1.5 font-serif text-base text-[#1F3D2B]">
+                  {storefrontConfig.navigation.map((item) => {
+                    const trimmedHref = (item.href || '/').trim() || '/';
+                    return (
+                      <li key={item.id}>
+                        {/^https?:\/\//i.test(trimmedHref) ? (
+                          <a
+                            href={trimmedHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => setIsMenuOpen(false)}
+                            className="flex items-center justify-between py-1 hover:text-[#8B5E3C] transition-colors"
+                          >
+                            <span>{item.label}</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#8B5E3C]" />
+                          </a>
+                        ) : (
+                          <Link
+                            to={trimmedHref}
+                            onClick={() => setIsMenuOpen(false)}
+                            className="flex items-center justify-between py-1 hover:text-[#8B5E3C] transition-colors"
+                          >
+                            <span>{item.label}</span>
+                            <ArrowRight className="w-3.5 h-3.5 text-[#8B5E3C]" />
+                          </Link>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
               {/* Shop Categories */}
               <div>
                 <ul className="space-y-2 font-serif text-base text-[#1F3D2B]">
@@ -703,19 +742,19 @@ export const Header: React.FC = () => {
             {/* Quick Contact & WhatsApp Concierge in drawer */}
             <div className="pt-4 border-t border-[#EADFD0] flex flex-col gap-2">
               <a
-                href="tel:+94779443867"
+                href={`tel:${(storefrontConfig.footer.contactPhone || '+94779443867').replace(/[^+\d]/g, '') || '+94779443867'}`}
                 className="w-full py-2.5 rounded-full bg-[#1F3D2B] hover:bg-[#162C1F] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors active:scale-98"
               >
                 <Phone className="w-3.5 h-3.5" />
-                <span>Call Us: +94 77 944 3867</span>
+                <span>Call Us: {storefrontConfig.footer.contactPhone}</span>
               </a>
               <a
-                href="https://wa.me/94779443867?text=Hello%20Ceylon%20Crunch"
+                href={`https://wa.me/${(storefrontConfig.footer.whatsapp || '94779443867').replace(/\D/g, '') || '94779443867'}?text=${encodeURIComponent('Hello Ceylon Crunch')}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-2.5 rounded-full bg-[#25D366] hover:bg-[#1EBE5D] text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors active:scale-98"
               >
-                <span>WhatsApp: +94 77 944 3867</span>
+                <span>WhatsApp: {storefrontConfig.footer.contactPhone}</span>
               </a>
             </div>
           </div>

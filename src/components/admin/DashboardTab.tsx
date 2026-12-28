@@ -290,13 +290,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <span>All Orders</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
-            <button
-              onClick={() => onNavigateTab('team')}
-              className="h-9 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <span>Team</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
           </div>
         </div>
 

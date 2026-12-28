@@ -1,8 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Instagram, Facebook, Phone, Mail, MapPin } from 'lucide-react';
+import { useStore } from '../../lib/store';
 
 export const Footer: React.FC = () => {
+  const { storefrontConfig } = useStore();
+  const footer = storefrontConfig.footer;
+  const telHref = `tel:${(footer.contactPhone || '+94779443867').replace(/[^+\d]/g, '') || '+94779443867'}`;
+
   return (
     <footer className="mt-16 bg-[#111111] border-t border-[#3A3A3A] rounded-t-3xl pt-10 pb-24 lg:pb-12 text-[#F5F2EB]">
       <div className="max-w-[1320px] mx-auto px-4 lg:px-8 space-y-10">
@@ -16,7 +21,7 @@ export const Footer: React.FC = () => {
             />
           </Link>
           <p className="text-xs sm:text-sm text-[#C4C4C4] font-medium tracking-wide">
-            A fresh selection of nuts, dates, dried fruits and more.
+            {footer.tagline}
           </p>
         </div>
 
@@ -144,11 +149,11 @@ export const Footer: React.FC = () => {
                 <div className="min-w-0">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-[#8A8A8A] block">Phone</span>
                   <a
-                    href="tel:+94779443867"
+                    href={telHref}
                     className="text-sm font-medium text-[#F5F2EB] hover:text-[#C9A84C] transition-colors break-words"
                     title="Call Ceylon Crunch"
                   >
-                    +94 77 944 3867
+                    {footer.contactPhone}
                   </a>
                 </div>
               </div>
@@ -161,11 +166,11 @@ export const Footer: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-[#8A8A8A] block">Email</span>
                   <a
-                    href="mailto:ceyloncrunch26@gmail.com"
+                    href={`mailto:${footer.contactEmail}`}
                     className="text-sm font-medium text-[#F5F2EB] hover:text-[#C9A84C] transition-colors break-all block leading-tight"
                     title="Email Ceylon Crunch"
                   >
-                    ceyloncrunch26@gmail.com
+                    {footer.contactEmail}
                   </a>
                 </div>
               </div>
@@ -178,7 +183,7 @@ export const Footer: React.FC = () => {
                 <div className="min-w-0 flex-1">
                   <span className="text-[10px] uppercase font-bold tracking-wider text-[#8A8A8A] block">Location</span>
                   <span className="text-sm font-medium text-[#F5F2EB] block leading-tight">
-                    Colombo, Sri Lanka
+                    {footer.address}
                   </span>
                 </div>
               </div>
@@ -190,55 +195,61 @@ export const Footer: React.FC = () => {
         <div className="pt-4 border-t border-[#3A3A3A] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#C4C4C4]">
           {/* Social Icons */}
           <div className="flex items-center gap-3">
-            <a
-              href="https://www.instagram.com/ceyloncrunch_lk?rpxt=MTFtbnNwcTU3ZTZnNQ%3D%3D&utm_source=qr"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Instagram"
-              className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
-            >
-              <Instagram className="w-4 h-4" />
-            </a>
-            <a
-              href="https://www.facebook.com/share/1ENWdAdxez/"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Facebook"
-              className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
-            >
-              <Facebook className="w-4 h-4" />
-            </a>
-            <a
-              href="https://www.tiktok.com/@ceyloncrunchlk?_r=1&_t=ZS-9APNpLNJ9l8"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="TikTok"
-              className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
-            >
-              <svg
-                viewBox="0 0 24 24"
-                aria-hidden="true"
-                className="w-4 h-4"
+            {footer.instagramUrl && (
+              <a
+                href={footer.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
               >
-                <path
-                  d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z"
-                  fill="#25F4EE"
-                  transform="translate(-1 0.5)"
-                />
-                <path
-                  d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z"
-                  fill="#FE2C55"
-                  transform="translate(0.7 -0.3)"
-                />
-                <path d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z" fill="currentColor" />
-              </svg>
-            </a>
+                <Instagram className="w-4 h-4" />
+              </a>
+            )}
+            {footer.facebookUrl && (
+              <a
+                href={footer.facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
+              >
+                <Facebook className="w-4 h-4" />
+              </a>
+            )}
+            {footer.tiktokUrl && (
+              <a
+                href={footer.tiktokUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="TikTok"
+                className="w-8 h-8 rounded-full bg-white border border-[#EADFD0] flex items-center justify-center text-[#1F3D2B] hover:bg-[#1F3D2B] hover:text-white transition-all shadow-2xs"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  className="w-4 h-4"
+                >
+                  <path
+                    d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z"
+                    fill="#25F4EE"
+                    transform="translate(-1 0.5)"
+                  />
+                  <path
+                    d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z"
+                    fill="#FE2C55"
+                    transform="translate(0.7 -0.3)"
+                  />
+                  <path d="M14.5 3v11.2a3.3 3.3 0 1 1-2.3-3.15V7.9a6.1 6.1 0 1 0 5.2 6V8.6c1.25.9 2.8 1.4 4.4 1.4V6.8c-2.4 0-4.4-1.5-4.9-3.8z" fill="currentColor" />
+                </svg>
+              </a>
+            )}
           </div>
 
           {/* Exact Copyright & Studio Branding */}
           <div className="text-center sm:text-right text-xs text-[#C4C4C4] leading-relaxed font-sans space-y-1">
-            <p>© 2026 Ceylon Crunch (Pvt) Ltd.</p>
-            <p>Colombo, Sri Lanka</p>
+            <p>{footer.copyright}</p>
+            <p>{footer.address}</p>
             <div className="flex items-center justify-center sm:justify-end gap-1.5 text-[11px] text-[#A0A0A0] pt-0.5">
               <span>Powered by <strong className="font-semibold text-[#D9A441]">ValGrow Labs</strong></span>
             </div>

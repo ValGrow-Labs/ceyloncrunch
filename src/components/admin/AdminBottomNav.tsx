@@ -53,8 +53,6 @@ export const AdminBottomNav: React.FC<AdminBottomNavProps> = ({
   const TAB_SHORT_LABELS: Partial<Record<AdminTab, string>> = {
     categories: 'Categories',
     customers: 'Customers',
-    team: 'Team',
-    newsletter: 'Newsletter',
     hero: 'Hero',
     homepage: 'Homepage',
     navigation: 'Navigation',

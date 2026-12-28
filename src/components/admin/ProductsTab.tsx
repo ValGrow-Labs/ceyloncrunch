@@ -18,6 +18,9 @@ interface ProductsTabProps {
     subtitle?: string;
     category: any;
     badge?: string;
+    badgeColor?: string;
+    rating?: number;
+    reviewCount?: number;
     origin?: string;
     roastStyle?: string;
     images: string[];
@@ -40,6 +43,9 @@ interface ProductsTabProps {
       subtitle?: string;
       category?: any;
       badge?: string;
+      badgeColor?: string;
+      rating?: number;
+      reviewCount?: number;
       origin?: string;
       roastStyle?: string;
       description?: string;
@@ -128,7 +134,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [name, setName] = useState('Roasted Cashews');
   const [slug, setSlug] = useState('roasted-cashews');
   const [category, setCategory] = useState<string>('nuts');
-  const [price, setPrice] = useState('1200');
   const [description, setDescription] = useState(
     'Golden-roasted to perfection, our cashews are slow-roasted in small batches over measured heat.'
   );
@@ -151,17 +156,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [rating, setRating] = useState('4.8');
   const [reviewCount, setReviewCount] = useState('142');
   const [isActive, setIsActive] = useState(true);
-
-  // 5. Nutrition Info State
-  const [nutrition, setNutrition] = useState({
-    servingSize: '30g',
-    calories: '180 kcal',
-    totalFat: '14g',
-    protein: '6g',
-    carbohydrates: '9g',
-    fibre: '2g',
-    sodium: '5mg',
-  });
 
   React.useEffect(() => {
     if (isAddModalOpen) {
@@ -196,7 +190,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setName('');
     setSlug('');
     setCategory('nuts');
-    setPrice('1200');
     setDescription('');
     setImageUrl('');
     setVariants([
@@ -210,15 +203,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setRating('4.8');
     setReviewCount('142');
     setIsActive(true);
-    setNutrition({
-      servingSize: '30g',
-      calories: '180 kcal',
-      totalFat: '14g',
-      protein: '6g',
-      carbohydrates: '9g',
-      fibre: '2g',
-      sodium: '5mg',
-    });
     setIsFormOpen(true);
   };
 
@@ -227,9 +211,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setName(prod.name);
     setSlug(prod.slug || prod.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
     setCategory(prod.category || 'nuts');
-    
-    const primaryVariant = prod.variants[0];
-    setPrice(primaryVariant ? String(primaryVariant.price) : '1200');
     setDescription(
       prod.description ||
         'Golden-roasted to perfection, our cashews are slow-roasted in small batches over measured heat.'
@@ -257,10 +238,12 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       ]);
     }
 
-    setBadgeText(prod.badge || 'Bestseller');
-    setBadgeColor('Green (Bestseller)');
-    setRating(String(prod.rating || 4.8));
-    setReviewCount(String(prod.reviewCount || 142));
+    setBadgeText(prod.badge || '');
+    setBadgeColor(prod.badgeColor || 'Green (Bestseller)');
+    setRating(prod.rating !== undefined && prod.rating !== null ? String(prod.rating) : '4.8');
+    setReviewCount(
+      prod.reviewCount !== undefined && prod.reviewCount !== null ? String(prod.reviewCount) : '0'
+    );
     setIsActive(prod.isActive !== false);
 
     setIsFormOpen(true);
@@ -283,14 +266,26 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setVariants([...variants, { weight: '', price: '' }]);
   };
 
-  const handleApplyPresetVariants = () => {
-    setVariants([
-      { weight: '100g', price: price ? String(Math.round(Number(price) * 0.45)) : '550' },
-      { weight: '250g', price: price || '1200' },
-      { weight: '500g', price: price ? String(Math.round(Number(price) * 1.9)) : '2250' },
-      { weight: '1KG', price: price ? String(Math.round(Number(price) * 3.6)) : '4300' },
-    ]);
-    showToast('Applied standard weight presets (100g, 250g, 500g, 1KG)');
+  const WEIGHT_PRESETS = ['100g', '200g', '250g', '400g', '500g', '1KG'] as const;
+
+  const handleAddPresetVariant = (presetWeight: string) => {
+    const normalizedTarget = presetWeight.trim().toLowerCase();
+    const alreadyExists = variants.some(
+      (v) => v.weight.trim().toLowerCase() === normalizedTarget
+    );
+    if (alreadyExists) {
+      showToast(`${presetWeight} variant is already in the list.`);
+      return;
+    }
+
+    const emptyIdx = variants.findIndex((v) => !v.weight.trim() && !v.price.trim());
+    if (emptyIdx !== -1) {
+      const next = [...variants];
+      next[emptyIdx] = { ...next[emptyIdx], weight: presetWeight };
+      setVariants(next);
+    } else {
+      setVariants([...variants, { weight: presetWeight, price: '' }]);
+    }
   };
 
   const handleRemoveVariant = (index: number) => {
@@ -344,14 +339,29 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       return;
     }
 
-    const numPrice = Number(price) || 1200;
+    const firstEnteredPrice = Number(
+      variants.find((v) => v.weight && v.weight.trim() && Number(v.price) > 0)?.price
+    );
+    const numPrice = firstEnteredPrice || editingProduct?.variants?.[0]?.price || 1200;
     setIsSubmitting(true);
+
+    const parsedRating =
+      rating.trim() !== '' && !isNaN(Number(rating))
+        ? Math.min(5, Math.max(0, Number(rating)))
+        : 4.8;
+    const parsedReviewCount =
+      reviewCount.trim() !== '' && !isNaN(Number(reviewCount))
+        ? Math.max(0, Math.round(Number(reviewCount)))
+        : 0;
 
     if (editingProduct) {
       const res = await onUpdateProductDetails(editingProduct.id, {
         name,
         category,
-        badge: badgeText,
+        badge: badgeText.trim(),
+        badgeColor,
+        rating: parsedRating,
+        reviewCount: parsedReviewCount,
         description,
         images: imageUrl.trim() ? [imageUrl.trim()] : [],
         isActive,
@@ -401,7 +411,10 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       const res = await onCreateProduct({
         name,
         category,
-        badge: badgeText,
+        badge: badgeText.trim(),
+        badgeColor,
+        rating: parsedRating,
+        reviewCount: parsedReviewCount,
         images: imageUrl.trim() ? [imageUrl.trim()] : [],
         description: description || `${name} artisan provisions.`,
         price: numPrice,
@@ -501,7 +514,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
               </div>
 
               {/* Category */}
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                   Category
                 </label>
@@ -516,21 +529,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                     </option>
                   ))}
                 </select>
-              </div>
-
-              {/* Price (LKR) */}
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Price (LKR) *
-                </label>
-                <input
-                  type="number"
-                  required
-                  value={price}
-                  onChange={(e) => setPrice(e.target.value)}
-                  placeholder="1200"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm placeholder:text-stone-400 focus:outline-none focus:border-[#1E4E35] focus:ring-1 focus:ring-[#1E4E35] transition-all"
-                />
               </div>
             </div>
 
@@ -632,7 +630,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                 Variants (Weight + Price)
               </h2>
               <p className="text-xs text-stone-400 mt-1">
-                Each weight option has its own price. Leave empty to use the base price above.
+                Each weight option has its own price (LKR).
               </p>
             </div>
 
@@ -695,13 +693,25 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
               >
                 + Add Variant
               </button>
-              <button
-                type="button"
-                onClick={handleApplyPresetVariants}
-                className="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium text-xs transition-colors cursor-pointer"
-              >
-                Preset: 100g / 250g / 500g / 1KG
-              </button>
+              {WEIGHT_PRESETS.map((presetWeight) => {
+                const isAdded = variants.some(
+                  (v) => v.weight.trim().toLowerCase() === presetWeight.toLowerCase()
+                );
+                return (
+                  <button
+                    key={presetWeight}
+                    type="button"
+                    onClick={() => handleAddPresetVariant(presetWeight)}
+                    className={`px-3.5 py-2 rounded-xl font-medium text-xs transition-colors cursor-pointer border ${
+                      isAdded
+                        ? 'bg-emerald-50 border-emerald-200 text-[#1E4E35]'
+                        : 'bg-stone-100 hover:bg-stone-200 border-transparent text-stone-700'
+                    }`}
+                  >
+                    + {presetWeight}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -786,106 +796,6 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                 />
                 <span>Active (visible on store)</span>
               </label>
-            </div>
-          </div>
-
-          {/* CARD 5: Nutrition Info (per serving) */}
-          <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 shadow-[0_4px_25px_rgba(0,0,0,0.03)] border border-stone-100 space-y-5">
-            <h2 className="font-bold text-stone-900 text-base pb-3 border-b border-stone-100">
-              Nutrition Info (per serving)
-            </h2>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Serving Size
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.servingSize}
-                  onChange={(e) => setNutrition({ ...nutrition, servingSize: e.target.value })}
-                  placeholder="30g"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Calories
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.calories}
-                  onChange={(e) => setNutrition({ ...nutrition, calories: e.target.value })}
-                  placeholder="180 kcal"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Total Fat
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.totalFat}
-                  onChange={(e) => setNutrition({ ...nutrition, totalFat: e.target.value })}
-                  placeholder="14g"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Protein
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.protein}
-                  onChange={(e) => setNutrition({ ...nutrition, protein: e.target.value })}
-                  placeholder="6g"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Carbohydrates
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.carbohydrates}
-                  onChange={(e) => setNutrition({ ...nutrition, carbohydrates: e.target.value })}
-                  placeholder="9g"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Fibre
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.fibre}
-                  onChange={(e) => setNutrition({ ...nutrition, fibre: e.target.value })}
-                  placeholder="2g"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                  Sodium
-                </label>
-                <input
-                  type="text"
-                  value={nutrition.sodium}
-                  onChange={(e) => setNutrition({ ...nutrition, sodium: e.target.value })}
-                  placeholder="5mg"
-                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] transition-all"
-                />
-              </div>
             </div>
           </div>
 

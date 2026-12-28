@@ -1,37 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  LayoutTemplate,
   Check,
   Save,
   RotateCcw,
-  Sparkles,
   ArrowUp,
   ArrowDown,
   Eye,
   EyeOff,
-  Plus,
-  Trash2,
-  AlertCircle,
 } from 'lucide-react';
 import { Product } from '../../data/products';
-
-interface SectionItem {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-}
-
-const DEFAULT_SECTIONS: SectionItem[] = [
-  { id: 'sec-announcement', name: 'Top Announcement Ribbon', description: 'Small banner displaying free islandwide delivery threshold', enabled: true },
-  { id: 'sec-hero', name: 'Artisan Hero Banner', description: 'Main visual header with CTA button and grower narrative', enabled: true },
-  { id: 'sec-features', name: 'Trust & Harvest Strip', description: 'Direct grower sourcing, small-batch packing, and freshness guarantee', enabled: true },
-  { id: 'sec-bestsellers', name: 'Curated Bestsellers Showcase', description: 'Grid of featured favorite provisions', enabled: true },
-  { id: 'sec-categories', name: 'Category Carousel', description: 'Visual cards for Nuts, Dried Fruits, Dates, Seeds, Spices', enabled: true },
-  { id: 'sec-story', name: 'Ethical Sourcing & Story Strip', description: 'Background of authentic Sri Lankan growers', enabled: true },
-  { id: 'sec-reviews', name: 'Verified Patron Testimonials', description: 'Customer quotes and 5-star ratings carousel', enabled: true },
-  { id: 'sec-newsletter', name: 'Newsletter Harvest Invitation', description: 'Email signup form for seasonal harvest updates', enabled: true },
-];
+import { useStore } from '../../lib/store';
+import { HomepageSectionItem } from '../../lib/storefrontConfig';
 
 interface HomepageSectionsTabProps {
   products: Product[];
@@ -44,17 +23,16 @@ export const HomepageSectionsTab: React.FC<HomepageSectionsTabProps> = ({
   onToggleFeatured,
   showToast,
 }) => {
-  const [sections, setSections] = useState<SectionItem[]>(() => {
-    try {
-      const saved = localStorage.getItem('ceylon_crunch_homepage_sections');
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return DEFAULT_SECTIONS;
-  });
-
+  const { storefrontConfig, updateStorefrontConfig, resetStorefrontConfigSection } = useStore();
+  const [sections, setSections] = useState<HomepageSectionItem[]>(storefrontConfig.homepage.sections);
   const [announcementText, setAnnouncementText] = useState(
-    'Free island-wide delivery on orders over Rs. 5,000 · Small-Batch Freshness Guaranteed'
+    storefrontConfig.homepage.announcementText
   );
+
+  useEffect(() => {
+    setSections(storefrontConfig.homepage.sections);
+    setAnnouncementText(storefrontConfig.homepage.announcementText);
+  }, [storefrontConfig.homepage]);
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -77,23 +55,29 @@ export const HomepageSectionsTab: React.FC<HomepageSectionsTabProps> = ({
     });
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    try {
-      localStorage.setItem('ceylon_crunch_homepage_sections', JSON.stringify(sections));
-    } catch {}
-    setTimeout(() => {
-      setIsSaving(false);
-      showToast('Homepage section configuration saved to Supabase!');
-    }, 400);
+    const res = await updateStorefrontConfig({
+      homepage: {
+        announcementText: announcementText.trim(),
+        sections,
+      },
+    });
+    setIsSaving(false);
+    if (res.success) {
+      showToast('Homepage sections & announcement published live!');
+    } else {
+      showToast(`Saved locally (${res.error || 'offline sync notice'}).`);
+    }
   };
 
-  const handleReset = () => {
-    setSections(DEFAULT_SECTIONS);
-    try {
-      localStorage.removeItem('ceylon_crunch_homepage_sections');
-    } catch {}
-    showToast('Reset homepage sections to defaults.');
+  const handleReset = async () => {
+    const res = await resetStorefrontConfigSection('homepage');
+    if (res.success) {
+      showToast('Reset homepage sections to defaults.');
+    } else {
+      showToast(`Reset locally (${res.error || 'offline notice'}).`);
+    }
   };
 
   return (
@@ -236,11 +220,17 @@ export const HomepageSectionsTab: React.FC<HomepageSectionsTabProps> = ({
                     : 'border-gray-200 hover:border-gray-300 bg-white'
                 }`}
               >
-                <img
-                  src={p.images[0]}
-                  alt={p.name}
-                  className="w-10 h-10 rounded-lg object-cover bg-gray-100 shrink-0"
-                />
+                {p.images?.[0] && p.images[0] !== '/img/product-1.jpg' ? (
+                  <img
+                    src={p.images[0]}
+                    alt={p.name}
+                    className="w-10 h-10 rounded-lg object-cover bg-gray-100 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-lg bg-[#EADFD0]/50 flex items-center justify-center text-[#8B5E3C] shrink-0">
+                    <span className="material-symbols-outlined text-[18px]">spa</span>
+                  </div>
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="font-bold text-xs text-gray-900 truncate">{p.name}</div>
                   <div className="text-[10px] text-gray-400 capitalize">{p.category}</div>

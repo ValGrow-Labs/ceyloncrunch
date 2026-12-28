@@ -36,10 +36,22 @@ import {
   adminUpdateProductDetails,
   adminToggleProductActive,
   adminDeleteProduct,
+  getSavedBadgeColor,
+  saveBadgeColorLocally,
   adminFetchNewsletter,
   adminToggleNewsletterSubscriber,
   adminDeleteNewsletterSubscriber,
+  fetchPublicSiteSettings,
+  adminUpdateSiteSettings,
 } from './supabase';
+import {
+  StorefrontConfig,
+  DEFAULT_STOREFRONT_CONFIG,
+  loadLocalStorefrontConfig,
+  saveLocalStorefrontConfig,
+  normalizeStorefrontConfig,
+  sanitizeStorefrontConfigForPublicDb,
+} from './storefrontConfig';
 
 export interface NewsletterSubscriber {
   id: string;
@@ -226,6 +238,9 @@ interface StoreContextType {
     subtitle?: string;
     category: any;
     badge?: string;
+    badgeColor?: string;
+    rating?: number;
+    reviewCount?: number;
     origin?: string;
     roastStyle?: string;
     images: string[];
@@ -248,6 +263,9 @@ interface StoreContextType {
       subtitle?: string;
       category?: any;
       badge?: string;
+      badgeColor?: string;
+      rating?: number;
+      reviewCount?: number;
       origin?: string;
       roastStyle?: string;
       description?: string;
@@ -265,6 +283,16 @@ interface StoreContextType {
   refreshSubscribers: () => Promise<void>;
   toggleSubscriber: (id: string, active: boolean) => Promise<void>;
   deleteSubscriber: (id: string) => Promise<void>;
+
+  // Live Storefront Content & Payment Config
+  storefrontConfig: StorefrontConfig;
+  refreshStorefrontConfig: () => Promise<void>;
+  updateStorefrontConfig: (
+    updates: Partial<StorefrontConfig>
+  ) => Promise<{ success: boolean; error?: string }>;
+  resetStorefrontConfigSection: (
+    section: keyof StorefrontConfig
+  ) => Promise<{ success: boolean; error?: string }>;
 
   // Admin Session
   isAdmin: boolean;
@@ -516,6 +544,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return INITIAL_PRODUCTS;
   });
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(true);
+  const [storefrontConfig, setStorefrontConfig] = useState<StorefrontConfig>(() =>
+    loadLocalStorefrontConfig()
+  );
 
   // Cart
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -888,10 +919,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               return raw;
             })() as any,
             badge: p.badge || undefined,
+            badgeColor: p.badge_color || getSavedBadgeColor(p.id, p.slug) || undefined,
             origin: p.origin,
             roastStyle: p.roast_style || undefined,
-            rating: Number(p.rating),
-            reviewCount: p.review_count,
+            rating: p.rating !== undefined && p.rating !== null ? Number(p.rating) : 5.0,
+            reviewCount: p.review_count !== undefined && p.review_count !== null ? Number(p.review_count) : 0,
             images: (p.images || []).filter(
               (img) =>
                 typeof img === 'string' &&
@@ -955,6 +987,137 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
+  const refreshStorefrontConfig = async () => {
+    const localCfg = loadLocalStorefrontConfig();
+    if (!isSupabaseConfigured || !supabase) {
+      setStorefrontConfig(localCfg);
+      return;
+    }
+
+    try {
+      const dbSettings = await fetchPublicSiteSettings();
+      if (!dbSettings) return;
+
+      const remoteContent =
+        dbSettings.storefront_content && typeof dbSettings.storefront_content === 'object'
+          ? (dbSettings.storefront_content as Partial<StorefrontConfig>)
+          : {};
+
+      const merged = normalizeStorefrontConfig({
+        hero: remoteContent.hero || localCfg.hero,
+        homepage: {
+          announcementText:
+            remoteContent.homepage?.announcementText ||
+            dbSettings.announcement_banner ||
+            localCfg.homepage.announcementText,
+          sections: remoteContent.homepage?.sections || localCfg.homepage.sections,
+        },
+        navigation: remoteContent.navigation || localCfg.navigation,
+        footer: {
+          ...localCfg.footer,
+          ...(remoteContent.footer || {}),
+          ...(dbSettings.contact_email ? { contactEmail: dbSettings.contact_email } : {}),
+          ...(dbSettings.contact_phone ? { contactPhone: dbSettings.contact_phone } : {}),
+          ...(dbSettings.whatsapp_number ? { whatsapp: dbSettings.whatsapp_number } : {}),
+          ...(dbSettings.instagram_url ? { instagramUrl: dbSettings.instagram_url } : {}),
+          ...(dbSettings.facebook_url ? { facebookUrl: dbSettings.facebook_url } : {}),
+          ...(dbSettings.tiktok_url ? { tiktokUrl: dbSettings.tiktok_url } : {}),
+        },
+        payments: {
+          cod: remoteContent.payments?.cod || localCfg.payments.cod,
+          bank_transfer: remoteContent.payments?.bank_transfer || localCfg.payments.bank_transfer,
+          payhere: {
+            ...(remoteContent.payments?.payhere || localCfg.payments.payhere),
+            secret: localCfg.payments.payhere.secret,
+          },
+        },
+      });
+
+      setStorefrontConfig(merged);
+      saveLocalStorefrontConfig(merged);
+    } catch (err) {
+      console.warn('Error refreshing storefront settings:', err);
+    }
+  };
+
+  const persistStorefrontConfig = async (
+    nextConfig: StorefrontConfig
+  ): Promise<{ success: boolean; error?: string }> => {
+    setStorefrontConfig(nextConfig);
+    saveLocalStorefrontConfig(nextConfig);
+
+    if (!isSupabaseConfigured) {
+      return { success: true };
+    }
+
+    const bank = nextConfig.payments.bank_transfer;
+    const bankDetailsSummary = `${bank.bank_name} · Acc: ${bank.account_number} · ${bank.account_name} · Branch: ${bank.branch}`;
+
+    const dbRes = await adminUpdateSiteSettings({
+      announcement_banner: nextConfig.homepage.announcementText,
+      contact_email: nextConfig.footer.contactEmail,
+      contact_phone: nextConfig.footer.contactPhone,
+      whatsapp_number: nextConfig.footer.whatsapp,
+      instagram_url: nextConfig.footer.instagramUrl,
+      facebook_url: nextConfig.footer.facebookUrl,
+      tiktok_url: nextConfig.footer.tiktokUrl,
+      bank_details: bankDetailsSummary,
+      ...(nextConfig.payments.payhere.merchant_id
+        ? { payhere_merchant_id: nextConfig.payments.payhere.merchant_id }
+        : {}),
+      ...(nextConfig.payments.payhere.secret
+        ? { payhere_merchant_secret: nextConfig.payments.payhere.secret }
+        : {}),
+      storefront_content: sanitizeStorefrontConfigForPublicDb(nextConfig),
+    });
+
+    return dbRes;
+  };
+
+  const updateStorefrontConfig = async (
+    updates: Partial<StorefrontConfig>
+  ): Promise<{ success: boolean; error?: string }> => {
+    const nextConfig = normalizeStorefrontConfig({
+      hero: updates.hero ? { ...storefrontConfig.hero, ...updates.hero } : storefrontConfig.hero,
+      homepage: updates.homepage
+        ? {
+            announcementText:
+              updates.homepage.announcementText ?? storefrontConfig.homepage.announcementText,
+            sections: updates.homepage.sections ?? storefrontConfig.homepage.sections,
+          }
+        : storefrontConfig.homepage,
+      navigation: updates.navigation ?? storefrontConfig.navigation,
+      footer: updates.footer
+        ? { ...storefrontConfig.footer, ...updates.footer }
+        : storefrontConfig.footer,
+      payments: updates.payments
+        ? {
+            cod: { ...storefrontConfig.payments.cod, ...(updates.payments.cod || {}) },
+            bank_transfer: {
+              ...storefrontConfig.payments.bank_transfer,
+              ...(updates.payments.bank_transfer || {}),
+            },
+            payhere: {
+              ...storefrontConfig.payments.payhere,
+              ...(updates.payments.payhere || {}),
+            },
+          }
+        : storefrontConfig.payments,
+    });
+
+    return persistStorefrontConfig(nextConfig);
+  };
+
+  const resetStorefrontConfigSection = async (
+    section: keyof StorefrontConfig
+  ): Promise<{ success: boolean; error?: string }> => {
+    const nextConfig: StorefrontConfig = {
+      ...storefrontConfig,
+      [section]: DEFAULT_STOREFRONT_CONFIG[section],
+    };
+    return persistStorefrontConfig(nextConfig);
+  };
+
   // Live Refresh Inquiries from Supabase (for Admin)
   const refreshInquiries = async () => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -986,6 +1149,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
 
     refreshProducts();
+    refreshStorefrontConfig();
 
     const channel = supabase
       .channel('storefront-realtime-sync')
@@ -1001,6 +1165,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         { event: '*', schema: 'public', table: 'products' },
         () => {
           refreshProducts();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'site_settings' },
+        () => {
+          refreshStorefrontConfig();
         }
       )
       .on(
@@ -1047,6 +1218,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const handleFocus = () => {
       refreshProducts();
+      refreshStorefrontConfig();
       if (isAdmin) {
         refreshOrders();
         refreshInquiries();
@@ -1061,8 +1233,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     };
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key && e.key.startsWith('ceylon_crunch_')) {
+        setStorefrontConfig(loadLocalStorefrontConfig());
+      }
+    };
+
     window.addEventListener('focus', handleFocus);
     window.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('storage', handleStorage);
 
     const intervalId = setInterval(() => {
       refreshProducts();
@@ -1075,6 +1254,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       supabase?.removeChannel(channel);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('storage', handleStorage);
       clearInterval(intervalId);
     };
   }, [isAdmin, customerId]);
@@ -1922,6 +2102,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     subtitle?: string;
     category: any;
     badge?: string;
+    badgeColor?: string;
+    rating?: number;
+    reviewCount?: number;
     origin?: string;
     roastStyle?: string;
     images: string[];
@@ -1956,6 +2139,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         subtitle: payload.subtitle,
         category: payload.category,
         badge: payload.badge,
+        badge_color: payload.badgeColor,
+        rating: payload.rating,
+        review_count: payload.reviewCount,
         origin: payload.origin,
         roast_style: payload.roastStyle,
         images: payload.images,
@@ -1989,10 +2175,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       subtitle: payload.subtitle || '',
       category: payload.category,
       badge: payload.badge,
+      badgeColor: payload.badgeColor,
       origin: payload.origin || 'Ceylon, Sri Lanka',
       roastStyle: payload.roastStyle || 'Artisan Roasted',
-      rating: 5.0,
-      reviewCount: 0,
+      rating: payload.rating !== undefined ? payload.rating : 5.0,
+      reviewCount: payload.reviewCount !== undefined ? payload.reviewCount : 0,
       images: payload.images && payload.images.length > 0
         ? payload.images.filter((img) => img && img.trim() && img !== '/img/product-1.jpg' && !img.includes('photo-1549488344'))
         : [],
@@ -2027,6 +2214,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       subtitle?: string;
       category?: any;
       badge?: string;
+      badgeColor?: string;
+      rating?: number;
+      reviewCount?: number;
       origin?: string;
       roastStyle?: string;
       description?: string;
@@ -2039,16 +2229,23 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const prod = products.find((p) => p.id === productId);
     const prodSlug = prod?.slug || (productId.startsWith('prod-') ? productId.replace(/^prod-/, '') : productId);
 
+    if (updates.badgeColor !== undefined) {
+      saveBadgeColorLocally([productId, prodSlug], updates.badgeColor);
+    }
+
     // Optimistic local state update
-    setProducts((prev) =>
-      prev.map((p) => {
+    setProducts((prev) => {
+      const next = prev.map((p) => {
         if (p.id !== productId) return p;
         return {
           ...p,
           name: updates.name !== undefined ? updates.name : p.name,
           subtitle: updates.subtitle !== undefined ? updates.subtitle : p.subtitle,
           category: updates.category !== undefined ? updates.category : p.category,
-          badge: updates.badge !== undefined ? updates.badge : p.badge,
+          badge: updates.badge !== undefined ? (updates.badge || undefined) : p.badge,
+          badgeColor: updates.badgeColor !== undefined ? updates.badgeColor : p.badgeColor,
+          rating: updates.rating !== undefined ? updates.rating : p.rating,
+          reviewCount: updates.reviewCount !== undefined ? updates.reviewCount : p.reviewCount,
           origin: updates.origin !== undefined ? updates.origin : p.origin,
           roastStyle: updates.roastStyle !== undefined ? updates.roastStyle : p.roastStyle,
           description: updates.description !== undefined ? updates.description : p.description,
@@ -2057,8 +2254,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           images: updates.images !== undefined ? updates.images : p.images,
           isActive: updates.isActive !== undefined ? updates.isActive : p.isActive,
         };
-      })
-    );
+      });
+      try {
+        localStorage.setItem('ceylon_crunch_db_products', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
 
     if (isSupabaseConfigured) {
       const res = await adminUpdateProductDetails(productId, {
@@ -2066,6 +2267,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         subtitle: updates.subtitle,
         category: updates.category,
         badge: updates.badge,
+        badge_color: updates.badgeColor,
+        rating: updates.rating,
+        review_count: updates.reviewCount,
         origin: updates.origin,
         roast_style: updates.roastStyle,
         description: updates.description,
@@ -2576,6 +2780,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         refreshSubscribers,
         toggleSubscriber,
         deleteSubscriber,
+        storefrontConfig,
+        refreshStorefrontConfig,
+        updateStorefrontConfig,
+        resetStorefrontConfigSection,
         isAdmin,
         isAdminLoading,
         adminEmail,

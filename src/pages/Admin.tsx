@@ -15,8 +15,6 @@ import { ProductsTab } from '../components/admin/ProductsTab';
 import { CategoriesTab } from '../components/admin/CategoriesTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { InventoryTab } from '../components/admin/InventoryTab';
-import { TeamTab } from '../components/admin/TeamTab';
-import { NewsletterTab } from '../components/admin/NewsletterTab';
 import { HeroSectionTab } from '../components/admin/HeroSectionTab';
 import { HomepageSectionsTab } from '../components/admin/HomepageSectionsTab';
 import { NavigationTab } from '../components/admin/NavigationTab';
@@ -51,10 +49,6 @@ export const Admin: React.FC = () => {
     updateProductDetails,
     toggleProductVisibility,
     deleteProduct,
-    subscribers,
-    refreshSubscribers,
-    toggleSubscriber,
-    deleteSubscriber,
     showToast,
   } = useStore();
 
@@ -70,7 +64,6 @@ export const Admin: React.FC = () => {
       'categories',
       'customers',
       'inventory',
-      'newsletter',
       'hero',
       'homepage',
       'navigation',
@@ -109,8 +102,8 @@ export const Admin: React.FC = () => {
   // Sync data across Supabase tables
   const handleSyncData = async () => {
     setIsSyncing(true);
-    showToast('Synchronizing orders, products, and subscribers from Supabase...');
-    await Promise.all([refreshProducts(), refreshOrders(), refreshSubscribers()]);
+    showToast('Synchronizing orders and products from Supabase...');
+    await Promise.all([refreshProducts(), refreshOrders()]);
     setIsSyncing(false);
     showToast('All store records up to date!');
   };
@@ -290,17 +283,6 @@ export const Admin: React.FC = () => {
             <InventoryTab
               products={products}
               onUpdateVariantStock={updateProductStock}
-              showToast={showToast}
-            />
-          )}
-
-          {activeTab === 'team' && <TeamTab showToast={showToast} />}
-
-          {activeTab === 'newsletter' && (
-            <NewsletterTab
-              subscribers={subscribers}
-              onToggleSubscriber={toggleSubscriber}
-              onDeleteSubscriber={deleteSubscriber}
               showToast={showToast}
             />
           )}
