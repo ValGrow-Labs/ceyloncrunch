@@ -7,8 +7,16 @@ import {
   X,
   Sparkles,
 } from 'lucide-react';
-import { Product, ProductVariant, sortVariantsByWeight } from '../../data/products';
-import { formatRs } from '../../data/products';
+import { Product, ProductVariant, sortVariantsByWeight, resolveAdminBadgeColor, formatRs } from '../../data/products';
+import {
+  ProductGuide,
+  ProductGuideSectionKey,
+  getProductGuide,
+  parseNutritionBreakdown,
+  formatNutritionFromRows,
+  encodeGuideIntoExtendedAbout,
+  saveProductGuideLocally,
+} from '../../data/productGuides';
 import { fileToOptimizedDataUrl } from '../../lib/supabase';
 
 interface ProductsTabProps {
@@ -25,6 +33,7 @@ interface ProductsTabProps {
     roastStyle?: string;
     images: string[];
     description: string;
+    extendedAbout?: string[];
     ingredients?: string;
     storage?: string;
     shelfLife?: string;
@@ -49,7 +58,9 @@ interface ProductsTabProps {
       origin?: string;
       roastStyle?: string;
       description?: string;
+      extendedAbout?: string[];
       ingredients?: string;
+      storage?: string;
       isFeatured?: boolean;
       images?: string[];
       isActive?: boolean;
@@ -133,6 +144,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   // 1. Basic Info Fields
   const [name, setName] = useState('Roasted Cashews');
   const [slug, setSlug] = useState('roasted-cashews');
+  const [subtitle, setSubtitle] = useState('');
   const [category, setCategory] = useState<string>('nuts');
   const [description, setDescription] = useState(
     'Golden-roasted to perfection, our cashews are slow-roasted in small batches over measured heat.'
@@ -156,6 +168,88 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [rating, setRating] = useState('4.8');
   const [reviewCount, setReviewCount] = useState('142');
   const [isActive, setIsActive] = useState(true);
+
+  // 5. Accordion Guide State (Health Benefits, Usage & Serving, Nutrition, Storage & Allergen)
+  const [healthBenefitsText, setHealthBenefitsText] = useState('');
+  const [richIn, setRichIn] = useState('');
+  const [howToEnjoy, setHowToEnjoy] = useState('');
+  const [recommendedPortion, setRecommendedPortion] = useState('');
+  const [bestFor, setBestFor] = useState('');
+  const [nutritionServingLabel, setNutritionServingLabel] = useState('per 100 g');
+  const [nutritionRows, setNutritionRows] = useState<Array<{ nutrient: string; amount: string }>>([
+    { nutrient: '', amount: '' },
+  ]);
+  const [nutritionSummaryText, setNutritionSummaryText] = useState('');
+  const [guideStorage, setGuideStorage] = useState('');
+  const [whoItsFor, setWhoItsFor] = useState('');
+  const [goodToKnow, setGoodToKnow] = useState('');
+  const [hiddenGuideSections, setHiddenGuideSections] = useState<ProductGuideSectionKey[]>([]);
+
+  const isGuideSectionHidden = (key: ProductGuideSectionKey) =>
+    hiddenGuideSections.includes(key);
+
+  const toggleHiddenGuideSection = (key: ProductGuideSectionKey) => {
+    setHiddenGuideSections((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
+  };
+
+  const renderSectionHideToggle = (key: ProductGuideSectionKey) => {
+    const hidden = isGuideSectionHidden(key);
+    return (
+      <label
+        className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer select-none ${
+          hidden
+            ? 'bg-rose-50 text-rose-700 border-rose-200'
+            : 'bg-white text-stone-600 border-stone-200 hover:border-stone-300'
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={hidden}
+          onChange={() => toggleHiddenGuideSection(key)}
+          className="w-3.5 h-3.5 rounded accent-rose-600 cursor-pointer"
+        />
+        <span>{hidden ? 'Hidden' : 'Hide'}</span>
+      </label>
+    );
+  };
+
+  const loadGuideIntoForm = (guide: ProductGuide) => {
+    setHealthBenefitsText((guide.healthBenefits || []).join('\n'));
+    setRichIn(guide.richIn || '');
+    setHowToEnjoy(guide.howToEnjoy || '');
+    setRecommendedPortion(guide.recommendedPortion || '');
+    setBestFor(guide.bestFor || '');
+    const parsedNutrition = parseNutritionBreakdown(guide.nutrition || '');
+    setNutritionServingLabel(parsedNutrition.servingLabel || 'per 100 g');
+    if (parsedNutrition.rows.length > 0) {
+      setNutritionRows(parsedNutrition.rows);
+      setNutritionSummaryText('');
+    } else {
+      setNutritionRows([{ nutrient: '', amount: '' }]);
+      setNutritionSummaryText(parsedNutrition.rawText || '');
+    }
+    setGuideStorage(guide.storage || '');
+    setWhoItsFor(guide.whoItsFor || '');
+    setGoodToKnow(guide.goodToKnow || '');
+    setHiddenGuideSections(Array.isArray(guide.hiddenSections) ? guide.hiddenSections : []);
+  };
+
+  const resetGuideForm = () => {
+    setHealthBenefitsText('');
+    setRichIn('');
+    setHowToEnjoy('');
+    setRecommendedPortion('');
+    setBestFor('');
+    setNutritionServingLabel('per 100 g');
+    setNutritionRows([{ nutrient: '', amount: '' }]);
+    setNutritionSummaryText('');
+    setGuideStorage('');
+    setWhoItsFor('');
+    setGoodToKnow('');
+    setHiddenGuideSections([]);
+  };
 
   React.useEffect(() => {
     if (isAddModalOpen) {
@@ -189,6 +283,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setEditingProduct(null);
     setName('');
     setSlug('');
+    setSubtitle('');
     setCategory('nuts');
     setDescription('');
     setImageUrl('');
@@ -203,6 +298,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setRating('4.8');
     setReviewCount('142');
     setIsActive(true);
+    resetGuideForm();
     setIsFormOpen(true);
   };
 
@@ -210,6 +306,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setEditingProduct(prod);
     setName(prod.name);
     setSlug(prod.slug || prod.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
+    setSubtitle(prod.subtitle || '');
     setCategory(prod.category || 'nuts');
     setDescription(
       prod.description ||
@@ -239,12 +336,13 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     }
 
     setBadgeText(prod.badge || '');
-    setBadgeColor(prod.badgeColor || 'Green (Bestseller)');
+    setBadgeColor(resolveAdminBadgeColor(prod.badge, prod.badgeColor));
     setRating(prod.rating !== undefined && prod.rating !== null ? String(prod.rating) : '4.8');
     setReviewCount(
       prod.reviewCount !== undefined && prod.reviewCount !== null ? String(prod.reviewCount) : '0'
     );
     setIsActive(prod.isActive !== false);
+    loadGuideIntoForm(getProductGuide(prod));
 
     setIsFormOpen(true);
   };
@@ -354,15 +452,58 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
         ? Math.max(0, Math.round(Number(reviewCount)))
         : 0;
 
+    const guidePayload: Partial<ProductGuide> = {
+      healthBenefits: healthBenefitsText
+        .split('\n')
+        .map((line) => line.replace(/^[•\-*]\s*/, '').trim())
+        .filter(Boolean),
+      richIn: richIn.trim(),
+      howToEnjoy: howToEnjoy.trim(),
+      recommendedPortion: recommendedPortion.trim(),
+      bestFor: bestFor.trim(),
+      nutrition: formatNutritionFromRows(
+        nutritionServingLabel,
+        nutritionRows,
+        nutritionSummaryText
+      ),
+      storage: guideStorage.trim(),
+      whoItsFor: whoItsFor.trim(),
+      goodToKnow: goodToKnow.trim(),
+      hiddenSections: hiddenGuideSections,
+    };
+
+    const hasGuideContent =
+      (guidePayload.healthBenefits && guidePayload.healthBenefits.length > 0) ||
+      Boolean(guidePayload.richIn) ||
+      Boolean(guidePayload.howToEnjoy) ||
+      Boolean(guidePayload.recommendedPortion) ||
+      Boolean(guidePayload.bestFor) ||
+      Boolean(guidePayload.nutrition) ||
+      Boolean(guidePayload.storage) ||
+      Boolean(guidePayload.whoItsFor) ||
+      Boolean(guidePayload.goodToKnow) ||
+      hiddenGuideSections.length > 0;
+
+    const encodedExtendedAbout = hasGuideContent
+      ? encodeGuideIntoExtendedAbout(guidePayload, editingProduct?.extendedAbout)
+      : editingProduct?.extendedAbout;
+
     if (editingProduct) {
+      if (hasGuideContent) {
+        saveProductGuideLocally([editingProduct.id, editingProduct.slug, slug], guidePayload);
+      }
+
       const res = await onUpdateProductDetails(editingProduct.id, {
         name,
+        subtitle: subtitle.trim(),
         category,
         badge: badgeText.trim(),
         badgeColor,
         rating: parsedRating,
         reviewCount: parsedReviewCount,
         description,
+        extendedAbout: encodedExtendedAbout,
+        storage: guideStorage.trim() || undefined,
         images: imageUrl.trim() ? [imageUrl.trim()] : [],
         isActive,
       });
@@ -410,6 +551,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
 
       const res = await onCreateProduct({
         name,
+        subtitle: subtitle.trim(),
         category,
         badge: badgeText.trim(),
         badgeColor,
@@ -417,6 +559,9 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
         reviewCount: parsedReviewCount,
         images: imageUrl.trim() ? [imageUrl.trim()] : [],
         description: description || `${name} artisan provisions.`,
+        extendedAbout: encodedExtendedAbout,
+        storage: guideStorage.trim() || undefined,
+        allergenNotice: goodToKnow.trim() || undefined,
         price: numPrice,
         stock: 50,
         weight: sortedVariants[0]?.weight || '250g',
@@ -514,7 +659,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
               </div>
 
               {/* Category */}
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1.5">
                   Category
                 </label>
@@ -529,6 +674,20 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+
+              {/* Subtitle / Top Eyebrow */}
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                  Subtitle / Eyebrow (Above Title)
+                </label>
+                <input
+                  type="text"
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  placeholder="e.g. Triple-Cleaned Black Salvia Hispanica Seeds"
+                  className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm placeholder:text-stone-400 focus:outline-none focus:border-[#1E4E35] focus:ring-1 focus:ring-[#1E4E35] transition-all"
+                />
               </div>
             </div>
 
@@ -746,6 +905,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                   onChange={(e) => setBadgeColor(e.target.value)}
                   className="w-full h-11 px-4 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] cursor-pointer"
                 >
+                  <option value="Cream (Classic)">Cream (Classic)</option>
                   <option value="Green (Bestseller)">Green (Bestseller)</option>
                   <option value="Gold (Limited)">Gold (Limited)</option>
                   <option value="Amber (Seasonal)">Amber (Seasonal)</option>
@@ -796,6 +956,270 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                 />
                 <span>Active (visible on store)</span>
               </label>
+            </div>
+          </div>
+
+          {/* CARD 5: Accordion Product Guide */}
+          <div className="bg-white rounded-3xl p-4 sm:p-6 lg:p-7 shadow-[0_4px_25px_rgba(0,0,0,0.03)] border border-stone-100 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-stone-100">
+              <div>
+                <h2 className="font-bold text-stone-900 text-base">
+                  Product Accordions (Customer Page Details)
+                </h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Customize Health Benefits, Usage &amp; Serving, Nutrition Information, and Storage &amp; Allergen Information.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const sample = getProductGuide({
+                    id: editingProduct?.id || 'draft',
+                    slug: slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                    name: name || 'Product',
+                    subtitle: subtitle || '',
+                    category: category as any,
+                    origin: '',
+                    rating: 5,
+                    reviewCount: 0,
+                    images: [],
+                    description: description || '',
+                    extendedAbout: [],
+                    ingredients: '',
+                    storage: guideStorage || '',
+                    shelfLife: '',
+                    allergenNotice: '',
+                    variants: [],
+                    pairsWithIds: [],
+                  });
+                  loadGuideIntoForm(sample);
+                  showToast('Loaded default template for this product.');
+                }}
+                className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                Prefill Smart Template
+              </button>
+            </div>
+
+            {/* 1. Health Benefits Accordion */}
+            <div className="rounded-2xl border border-stone-200/80 bg-[#FAF8F4]/50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F3D2B]">
+                  1. Health Benefits
+                </h3>
+                {renderSectionHideToggle('benefits')}
+              </div>
+              <div className={`space-y-3 transition-opacity ${isGuideSectionHidden('benefits') ? 'opacity-50' : ''}`}>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Health Benefits (one bullet per line)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={healthBenefitsText}
+                    onChange={(e) => setHealthBenefitsText(e.target.value)}
+                    placeholder="Rich in ALA omega-3 fats, which support heart health&#10;Studies show walnuts can help lower LDL cholesterol"
+                    className="w-full p-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] resize-y"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Rich In
+                  </label>
+                  <input
+                    type="text"
+                    value={richIn}
+                    onChange={(e) => setRichIn(e.target.value)}
+                    placeholder="e.g. ALA omega-3 (about 9 g), copper, manganese, magnesium"
+                    className="w-full h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 2. Usage & Serving Accordion */}
+            <div className="rounded-2xl border border-stone-200/80 bg-[#FAF8F4]/50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F3D2B]">
+                  2. Usage &amp; Serving
+                </h3>
+                {renderSectionHideToggle('usage')}
+              </div>
+              <div className={`space-y-3 transition-opacity ${isGuideSectionHidden('usage') ? 'opacity-50' : ''}`}>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    How to Enjoy?
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={howToEnjoy}
+                    onChange={(e) => setHowToEnjoy(e.target.value)}
+                    placeholder="Eat raw as a snack. Chop over porridge, salads and yoghurt..."
+                    className="w-full p-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] resize-y"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">
+                      Recommended Portion
+                    </label>
+                    <input
+                      type="text"
+                      value={recommendedPortion}
+                      onChange={(e) => setRecommendedPortion(e.target.value)}
+                      placeholder="e.g. 30 g, about 7 whole walnuts (14 halves)."
+                      className="w-full h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">
+                      Best For
+                    </label>
+                    <input
+                      type="text"
+                      value={bestFor}
+                      onChange={(e) => setBestFor(e.target.value)}
+                      placeholder="e.g. Breakfast, baking, salads, heart-friendly snacking"
+                      className="w-full h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 3. Nutrition Information Accordion */}
+            <div className="rounded-2xl border border-stone-200/80 bg-[#FAF8F4]/50 p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F3D2B]">
+                  3. Nutrition Information
+                </h3>
+                <div className="flex items-center gap-2">
+                  {renderSectionHideToggle('nutrition')}
+                  <button
+                    type="button"
+                    onClick={() => setNutritionRows([...nutritionRows, { nutrient: '', amount: '' }])}
+                    className="px-3 py-1.5 rounded-lg bg-[#1E4E35] hover:bg-[#163C28] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    + Add Nutrient Row
+                  </button>
+                </div>
+              </div>
+
+              <div className={`space-y-3 transition-opacity ${isGuideSectionHidden('nutrition') ? 'opacity-50' : ''}`}>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Serving Basis Header
+                  </label>
+                  <input
+                    type="text"
+                    value={nutritionServingLabel}
+                    onChange={(e) => setNutritionServingLabel(e.target.value)}
+                    placeholder="per 100 g"
+                    className="w-full sm:w-64 h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  {nutritionRows.map((row, rIdx) => (
+                    <div key={rIdx} className="grid grid-cols-12 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={row.nutrient}
+                        onChange={(e) => {
+                          const next = [...nutritionRows];
+                          next[rIdx] = { ...next[rIdx], nutrient: e.target.value };
+                          setNutritionRows(next);
+                        }}
+                        placeholder="Nutrient (e.g. Energy)"
+                        className="col-span-5 h-10 px-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                      />
+                      <input
+                        type="text"
+                        value={row.amount}
+                        onChange={(e) => {
+                          const next = [...nutritionRows];
+                          next[rIdx] = { ...next[rIdx], amount: e.target.value };
+                          setNutritionRows(next);
+                        }}
+                        placeholder="Amount (e.g. 553 kcal)"
+                        className="col-span-5 h-10 px-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = nutritionRows.filter((_, i) => i !== rIdx);
+                          setNutritionRows(next.length > 0 ? next : [{ nutrient: '', amount: '' }]);
+                        }}
+                        aria-label="Remove nutrient row"
+                        className="col-span-2 h-10 rounded-xl border border-stone-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-stone-500 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Summary Note (used if nutrient rows are empty, e.g. for Spices/Hampers)
+                  </label>
+                  <input
+                    type="text"
+                    value={nutritionSummaryText}
+                    onChange={(e) => setNutritionSummaryText(e.target.value)}
+                    placeholder="Optional text fallback when not using rows"
+                    className="w-full h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 4. Storage & Allergen Information Accordion */}
+            <div className="rounded-2xl border border-stone-200/80 bg-[#FAF8F4]/50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#1F3D2B]">
+                  4. Storage &amp; Allergen Information
+                </h3>
+                {renderSectionHideToggle('storage')}
+              </div>
+              <div className={`space-y-3 transition-opacity ${isGuideSectionHidden('storage') ? 'opacity-50' : ''}`}>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Storage
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={guideStorage}
+                    onChange={(e) => setGuideStorage(e.target.value)}
+                    placeholder="Store tightly sealed in a cool, dry place..."
+                    className="w-full p-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] resize-y"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Who It&apos;s For?
+                  </label>
+                  <input
+                    type="text"
+                    value={whoItsFor}
+                    onChange={(e) => setWhoItsFor(e.target.value)}
+                    placeholder="e.g. Adults focusing on heart health and active families"
+                    className="w-full h-10 px-3.5 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">
+                    Good to Know (Allergens &amp; Notes)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={goodToKnow}
+                    onChange={(e) => setGoodToKnow(e.target.value)}
+                    placeholder="e.g. Tree-nut allergen. Naturally fresh..."
+                    className="w-full p-3 bg-white rounded-xl border border-stone-200 text-stone-800 text-xs sm:text-sm focus:outline-none focus:border-[#1E4E35] resize-y"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

@@ -245,6 +245,7 @@ interface StoreContextType {
     roastStyle?: string;
     images: string[];
     description: string;
+    extendedAbout?: string[];
     ingredients?: string;
     storage?: string;
     shelfLife?: string;
@@ -269,7 +270,9 @@ interface StoreContextType {
       origin?: string;
       roastStyle?: string;
       description?: string;
+      extendedAbout?: string[];
       ingredients?: string;
+      storage?: string;
       isFeatured?: boolean;
       images?: string[];
       isActive?: boolean;
@@ -2109,6 +2112,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     roastStyle?: string;
     images: string[];
     description: string;
+    extendedAbout?: string[];
     ingredients?: string;
     storage?: string;
     shelfLife?: string;
@@ -2146,6 +2150,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         roast_style: payload.roastStyle,
         images: payload.images,
         description: payload.description,
+        extended_about: payload.extendedAbout,
         ingredients: payload.ingredients,
         storage: payload.storage,
         shelf_life: payload.shelfLife,
@@ -2184,7 +2189,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ? payload.images.filter((img) => img && img.trim() && img !== '/img/product-1.jpg' && !img.includes('photo-1549488344'))
         : [],
       description: payload.description,
-      extendedAbout: [],
+      extendedAbout: payload.extendedAbout || [],
       ingredients: payload.ingredients || '',
       storage: payload.storage || 'Store in a cool dry place',
       shelfLife: payload.shelfLife || '6 months',
@@ -2220,7 +2225,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       origin?: string;
       roastStyle?: string;
       description?: string;
+      extendedAbout?: string[];
       ingredients?: string;
+      storage?: string;
       isFeatured?: boolean;
       images?: string[];
       isActive?: boolean;
@@ -2249,7 +2256,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           origin: updates.origin !== undefined ? updates.origin : p.origin,
           roastStyle: updates.roastStyle !== undefined ? updates.roastStyle : p.roastStyle,
           description: updates.description !== undefined ? updates.description : p.description,
+          extendedAbout: updates.extendedAbout !== undefined ? updates.extendedAbout : p.extendedAbout,
           ingredients: updates.ingredients !== undefined ? updates.ingredients : p.ingredients,
+          storage: updates.storage !== undefined ? updates.storage : p.storage,
           isFeatured: updates.isFeatured !== undefined ? updates.isFeatured : p.isFeatured,
           images: updates.images !== undefined ? updates.images : p.images,
           isActive: updates.isActive !== undefined ? updates.isActive : p.isActive,
@@ -2273,7 +2282,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         origin: updates.origin,
         roast_style: updates.roastStyle,
         description: updates.description,
+        extended_about: updates.extendedAbout,
         ingredients: updates.ingredients,
+        storage: updates.storage,
         is_featured: updates.isFeatured,
         images: updates.images,
         is_active: updates.isActive,

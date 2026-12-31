@@ -1139,6 +1139,15 @@ export function formatRs(amount: number): string {
   return 'Rs. ' + amount.toLocaleString('en-US');
 }
 
+export function resolveAdminBadgeColor(badge?: string, badgeColor?: string): string {
+  if (badgeColor) return badgeColor;
+  if (badge === 'Harvest Fresh') return 'Green (Bestseller)';
+  if (badge === 'Best Seller') return 'Gold (Limited)';
+  if (badge === 'Signature') return 'Amber (Seasonal)';
+  if (badge === 'Low Stock') return 'Red (Hot Deal)';
+  return 'Cream (Classic)';
+}
+
 /**
  * Resolve Tailwind CSS classes for product badge pills based on explicit admin badgeColor or badge text fallback.
  */
@@ -1149,6 +1158,9 @@ export function getProductBadgeColorClass(
 ): string {
   if (!inStock) return 'bg-[#e4e2e1] text-[#424843]';
   const normalizedColor = (badgeColor || '').toLowerCase();
+  if (normalizedColor.includes('cream')) {
+    return 'bg-[#FBF7F0] text-[#1F3D2B] border border-[#EADFD0]';
+  }
   if (normalizedColor.includes('green')) {
     return 'bg-[#c8ebd1] text-[#022111] border border-[#a3d9b3]';
   }

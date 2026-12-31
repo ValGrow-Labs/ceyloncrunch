@@ -1177,6 +1177,7 @@ export async function adminCreateProduct(payload: {
   roast_style?: string;
   images: string[];
   description: string;
+  extended_about?: string[];
   ingredients?: string;
   storage?: string;
   shelf_life?: string;
@@ -1226,7 +1227,7 @@ export async function adminCreateProduct(payload: {
         ? payload.images.filter((img) => img && img.trim() && img !== '/img/product-1.jpg' && !img.includes('photo-1549488344'))
         : [],
       description: payload.description.trim(),
-      extended_about: [],
+      extended_about: payload.extended_about || [],
       ingredients: payload.ingredients?.trim() || '100% pure artisan harvested',
       storage: payload.storage?.trim() || 'Store in a cool, dry place away from direct sunlight.',
       shelf_life: payload.shelf_life?.trim() || '6 months from seal date',
@@ -1334,7 +1335,9 @@ export async function adminUpdateProductDetails(
     origin?: string;
     roast_style?: string;
     description?: string;
+    extended_about?: string[];
     ingredients?: string;
+    storage?: string;
     is_featured?: boolean;
     images?: string[];
     is_active?: boolean;
@@ -1375,7 +1378,9 @@ export async function adminUpdateProductDetails(
     if (updates.origin !== undefined) payload.origin = updates.origin.trim();
     if (updates.roast_style !== undefined) payload.roast_style = updates.roast_style.trim() || null;
     if (updates.description !== undefined) payload.description = updates.description.trim();
+    if (updates.extended_about !== undefined) payload.extended_about = updates.extended_about;
     if (updates.ingredients !== undefined) payload.ingredients = updates.ingredients.trim();
+    if (updates.storage !== undefined) payload.storage = updates.storage.trim();
     if (updates.is_featured !== undefined) payload.is_featured = updates.is_featured;
     if (updates.images !== undefined) {
       payload.images = updates.images.filter(

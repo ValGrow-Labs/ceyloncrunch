@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { formatRs, Product, sortVariantsByWeight, getProductBadgeColorClass } from '../data/products';
+import { getProductGuide, parseNutritionBreakdown, ProductGuideSectionKey } from '../data/productGuides';
 import { ProductCard } from '../components/product/ProductCard';
 import {
   ArrowLeft,
@@ -19,6 +20,11 @@ import {
   ShoppingBag,
   Sparkles,
   X,
+  HeartPulse,
+  Utensils,
+  BarChart2,
+  Box,
+  Truck,
 } from 'lucide-react';
 
 export const ProductDetail: React.FC = () => {
@@ -43,10 +49,12 @@ export const ProductDetail: React.FC = () => {
 
   const activeImageUrl = validImages[activeImageIndex] || validImages[0] || '';
 
-  // Accordion state
+  // Accordion state (collapsed by default)
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({
-    about: true,
-    specs: false,
+    benefits: false,
+    usage: false,
+    nutrition: false,
+    storage: false,
     delivery: false,
   });
 
@@ -73,7 +81,17 @@ export const ProductDetail: React.FC = () => {
     return inStockVar || sortedVariants[0];
   }, [product, sortedVariants, selectedVariantId]);
 
-  if (!product) {
+  const productGuide = useMemo(
+    () => (product ? getProductGuide(product) : null),
+    [product]
+  );
+
+  const nutritionBreakdown = useMemo(
+    () => (productGuide ? parseNutritionBreakdown(productGuide.nutrition) : null),
+    [productGuide]
+  );
+
+  if (!product || !productGuide || !nutritionBreakdown) {
     return (
       <div className="py-20 text-center flex flex-col items-center">
         <h2 className="font-serif text-2xl font-bold text-[#1F3D2B] mb-2">Product Not Found</h2>
@@ -89,6 +107,162 @@ export const ProductDetail: React.FC = () => {
   }
 
   const productReviews = reviews[product.id] || [];
+
+  const detailAccordions = [
+    {
+      key: 'benefits',
+      title: 'Health Benefits',
+      icon: HeartPulse,
+      content: (
+        <div className="space-y-4">
+          <div>
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-2">
+              HEALTH BENEFITS:
+            </h3>
+            <ul className="space-y-1.5 text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.healthBenefits.map((benefit, idx) => (
+                <li key={idx} className="flex items-start gap-2">
+                  <span className="text-[#8B5E3C] font-bold mt-0.5">•</span>
+                  <span>{benefit}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="pt-3 border-t border-[#EADFD0]/70">
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              RICH IN:
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.richIn}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'usage',
+      title: 'Usage & Serving',
+      icon: Utensils,
+      content: (
+        <div className="space-y-3.5">
+          <div>
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              HOW TO ENJOY?
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.howToEnjoy}
+            </p>
+          </div>
+          <div className="pt-3 border-t border-[#EADFD0]/70">
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              RECOMMENDED PORTION:
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.recommendedPortion}
+            </p>
+          </div>
+          <div className="pt-3 border-t border-[#EADFD0]/70">
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              BEST FOR:
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.bestFor}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'nutrition',
+      title: 'Nutrition Information',
+      icon: BarChart2,
+      content:
+        nutritionBreakdown.rows.length > 0 ? (
+          <div className="overflow-hidden rounded-xl border border-[#EADFD0] bg-white">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-[#f0ebe2] border-b border-[#EADFD0]">
+                  <th className="py-2 px-3.5 font-sans text-[11px] font-bold uppercase tracking-wider text-[#1F3D2B]">
+                    Nutrient
+                  </th>
+                  <th className="py-2 px-3.5 font-sans text-[11px] font-bold uppercase tracking-wider text-[#8B5E3C] text-right">
+                    {nutritionBreakdown.servingLabel}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EADFD0]/70">
+                {nutritionBreakdown.rows.map((row) => (
+                  <tr key={row.nutrient} className="bg-white odd:bg-[#FAF8F4]/70">
+                    <td className="py-2 px-3.5 font-medium text-[#424843]">
+                      {row.nutrient}
+                    </td>
+                    <td className="py-2 px-3.5 font-semibold text-[#1F3D2B] text-right tabular-nums">
+                      {row.amount}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-xs sm:text-sm text-[#424843] leading-relaxed font-medium bg-white border border-[#EADFD0]/80 rounded-xl px-3.5 py-2.5">
+            {productGuide.nutrition}
+          </p>
+        ),
+    },
+    {
+      key: 'storage',
+      title: 'Storage & Allergen Information',
+      icon: Box,
+      content: (
+        <div className="space-y-3.5">
+          <div>
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              STORAGE:
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.storage}
+            </p>
+          </div>
+          <div className="pt-3 border-t border-[#EADFD0]/70">
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              WHO IT&apos;S FOR?
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.whoItsFor}
+            </p>
+          </div>
+          <div className="pt-3 border-t border-[#EADFD0]/70">
+            <h3 className="text-[11px] font-sans font-bold uppercase tracking-wider text-[#1F3D2B] mb-1">
+              GOOD TO KNOW:
+            </h3>
+            <p className="text-xs sm:text-sm text-[#424843] leading-relaxed">
+              {productGuide.goodToKnow}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'delivery',
+      title: 'Delivery',
+      icon: Truck,
+      content: (
+        <div className="text-xs sm:text-sm text-[#424843] leading-relaxed space-y-2">
+          <p className="font-medium text-[#1F3D2B]">
+            Island-wide delivery available.
+          </p>
+          <p className="text-[#6B6B6B]">
+            Delivery charges are calculated at checkout based on your delivery location.
+          </p>
+          <p className="pt-1 text-[11px] text-[#8B5E3C]">
+            • Colombo: 24–48 business hours.<br />
+            • Outstation: 2–4 business days via tracked courier.
+          </p>
+        </div>
+      ),
+    },
+  ];
 
   const handleWeightSelect = (variantId: string) => {
     setSelectedVariantId(variantId);
@@ -223,15 +397,9 @@ export const ProductDetail: React.FC = () => {
               </div>
             )}
 
-            {/* Floating Top Badges */}
-            <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-              <span className="px-3 py-1 rounded-full bg-white/95 backdrop-blur-md text-[#8B5E3C] font-sans text-xs font-semibold shadow-xs flex items-center gap-1 border border-[#EADFD0]">
-                <span className="material-symbols-outlined text-[14px] text-[#D9A441]" style={{ fontVariationSettings: "'FILL' 1" }}>
-                  verified
-                </span>
-                <span>{product.origin.split(',')[0]}</span>
-              </span>
-              {product.badge && (
+            {/* Floating Top Badge */}
+            {product.badge && (
+              <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
                 <span
                   className={`px-2.5 py-0.5 rounded-full font-sans text-[10px] tracking-wider uppercase font-bold w-fit shadow-xs ${getProductBadgeColorClass(
                     product.badge,
@@ -241,8 +409,8 @@ export const ProductDetail: React.FC = () => {
                 >
                   {product.badge}
                 </span>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Wishlist Button */}
             <button
@@ -316,7 +484,7 @@ export const ProductDetail: React.FC = () => {
           </h1>
 
           <p className="text-xs uppercase tracking-wider font-semibold text-[#8B5E3C] mt-1.5">
-            A carefully selected product for everyday enjoyment.
+            Better Choices Begin Here.
           </p>
 
           <p className="text-sm text-[#424843] mt-2 leading-relaxed">
@@ -454,21 +622,8 @@ export const ProductDetail: React.FC = () => {
             </button>
           </div>
 
-          {/* Allergen Notice Card */}
-          <div className="mt-6 p-4 rounded-xl bg-white border border-[#EADFD0] flex items-start gap-3 shadow-2xs">
-            <AlertTriangle className="w-5 h-5 text-[#8B5E3C] mt-0.5 shrink-0" />
-            <div>
-              <span className="font-sans text-xs font-bold text-[#1F3D2B] block">
-                Allergen Notice
-              </span>
-              <p className="text-xs text-[#6B6B6B] leading-relaxed mt-0.5">
-                {product.allergenNotice}
-              </p>
-            </div>
-          </div>
-
           {/* Artisan Badges */}
-          <div className="grid grid-cols-3 gap-2 mt-5">
+          <div className="grid grid-cols-3 gap-2 mt-6">
             <div className="p-3 bg-white border border-[#EADFD0] rounded-xl flex flex-col items-center text-center">
               <Flame className="w-5 h-5 text-[#1F3D2B] mb-1" />
               <span className="text-xs font-semibold text-[#1F3D2B]">Woodfire</span>
@@ -486,112 +641,43 @@ export const ProductDetail: React.FC = () => {
             </div>
           </div>
 
-          {/* Accordions */}
-          <div className="flex flex-col mt-6 divide-y divide-[#EADFD0] border-y border-[#EADFD0]">
-            {/* 1. About */}
-            <div className="py-3.5">
-              <button
-                type="button"
-                onClick={() => toggleAccordion('about')}
-                className="w-full flex items-center justify-between text-left text-sm font-semibold text-[#1F3D2B]"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-[#1F3D2B]">menu_book</span>
-                  <span>About This Product</span>
+          {/* Unified 5-Accordion Product Details & Delivery Stack */}
+          <div className="mt-6 rounded-2xl border border-[#EADFD0] bg-[#FAF8F4]/70 divide-y divide-[#EADFD0] overflow-hidden">
+            {detailAccordions
+              .filter(
+                (acc) =>
+                  acc.key === 'delivery' ||
+                  !(productGuide.hiddenSections || []).includes(acc.key as ProductGuideSectionKey)
+              )
+              .map((acc) => {
+              const Icon = acc.icon;
+              const isOpen = Boolean(openAccordions[acc.key]);
+              return (
+                <div key={acc.key} className="px-4 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleAccordion(acc.key)}
+                    aria-expanded={isOpen}
+                    className="w-full flex items-center justify-between text-left text-sm font-semibold text-[#1F3D2B]"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon className="w-[18px] h-[18px] text-[#1F3D2B] shrink-0" strokeWidth={1.8} />
+                      <span>{acc.title}</span>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#6B6B6B] transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="mt-3 pt-3 border-t border-[#EADFD0]/70 animate-in fade-in">
+                      {acc.content}
+                    </div>
+                  )}
                 </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[#6B6B6B] transition-transform duration-200 ${
-                    openAccordions.about ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-              {openAccordions.about && (
-                <div className="mt-3 text-xs sm:text-sm text-[#424843] leading-relaxed space-y-2 pt-1 animate-in fade-in">
-                  <p className="font-medium text-[#1F3D2B]">
-                    A simple, delicious choice for snacking, sharing or adding to your favourite recipes.
-                  </p>
-                  {product.extendedAbout.map((p, i) => (
-                    <p key={i}>{p}</p>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* 2. Specs */}
-            <div className="py-3.5">
-              <button
-                type="button"
-                onClick={() => toggleAccordion('specs')}
-                className="w-full flex items-center justify-between text-left text-sm font-semibold text-[#1F3D2B]"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-[#1F3D2B]">fact_check</span>
-                  <span>Product Information</span>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[#6B6B6B] transition-transform duration-200 ${
-                    openAccordions.specs ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-              {openAccordions.specs && (
-                <div className="mt-3 space-y-2 text-xs pt-1 animate-in fade-in">
-                  <div className="flex justify-between items-center py-2 px-3 bg-[#f6f3f2] rounded-lg">
-                    <span className="text-[#6B6B6B]">Weight</span>
-                    <span className="font-semibold text-[#1F3D2B]">{currentVariant?.weight}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 px-3 bg-[#f6f3f2] rounded-lg">
-                    <span className="text-[#6B6B6B]">Ingredients</span>
-                    <span className="font-semibold text-[#1F3D2B] text-right">{product.ingredients}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 px-3 bg-[#f6f3f2] rounded-lg">
-                    <span className="text-[#6B6B6B]">Country of Origin</span>
-                    <span className="font-semibold text-[#1F3D2B]">{product.origin}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 px-3 bg-[#f6f3f2] rounded-lg">
-                    <span className="text-[#6B6B6B]">Storage</span>
-                    <span className="font-semibold text-[#1F3D2B] text-right">{product.storage || 'Store in a cool, dry place.'}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-2 px-3 bg-[#f6f3f2] rounded-lg">
-                    <span className="text-[#6B6B6B]">Best Before</span>
-                    <span className="font-semibold text-[#1F3D2B]">{product.shelfLife || 'See package.'}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 3. Delivery & Care */}
-            <div className="py-3.5">
-              <button
-                type="button"
-                onClick={() => toggleAccordion('delivery')}
-                className="w-full flex items-center justify-between text-left text-sm font-semibold text-[#1F3D2B]"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[18px] text-[#1F3D2B]">local_shipping</span>
-                  <span>Delivery</span>
-                </div>
-                <ChevronDown
-                  className={`w-4 h-4 text-[#6B6B6B] transition-transform duration-200 ${
-                    openAccordions.delivery ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-              {openAccordions.delivery && (
-                <div className="mt-3 text-xs sm:text-sm text-[#424843] leading-relaxed space-y-2 pt-1 animate-in fade-in">
-                  <p className="font-medium text-[#1F3D2B]">
-                    Island-wide delivery available.
-                  </p>
-                  <p className="text-[#6B6B6B]">
-                    Delivery charges are calculated at checkout based on your delivery location.
-                  </p>
-                  <p className="pt-1 text-[11px] text-[#8B5E3C]">
-                    • Colombo: 24–48 business hours.<br />
-                    • Outstation: 2–4 business days via tracked courier.
-                  </p>
-                </div>
-              )}
-            </div>
+              );
+            })}
           </div>
         </div>
       </div>
